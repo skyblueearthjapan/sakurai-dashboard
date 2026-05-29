@@ -1,0 +1,53 @@
+name: sakurai-dashboard
+
+services:
+  api:
+    build: ./backend
+    image: sakurai-dashboard-api:latest
+    container_name: sd-api
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    environment:
+      SD_DB_PATH: /data/db.sqlite
+      CF_API_TOKEN: ${CF_API_TOKEN:?CF_API_TOKEN is required}
+      CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:?CF_ACCOUNT_ID is required}
+      CF_ACCESS_GROUP_ID: ${CF_ACCESS_GROUP_ID:?CF_ACCESS_GROUP_ID is required}
+    expose:
+      - "8000"
+    networks:
+      - sd-internal
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  web:
+    build: ./frontend
+    image: sakurai-dashboard-web:latest
+    container_name: sd-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - sd-internal
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.2.1
+    container_name: sd-cloudflared
+    restart: unless-stopped
+    depends_on:
+      - web
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN is required}
+    networks:
+      - sd-internal
+
+networks:
+  sd-internal:
+    driver: bridge
+    name: sakurai-dashboard-internal

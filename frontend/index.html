@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>所在ダッシュボード｜株式会社桜井電装</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Serif+JP:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --bg-2: #ece9e0;
+    --surface: #ffffff;
+    --surface-2: #fbfaf6;
+    --border: #e3dfd4;
+    --border-strong: #d1ccbe;
+    --ink: #1c1c1a;
+    --ink-2: #5b5a55;
+    --ink-3: #8c8a82;
+    --brand: #1a3a52;
+    --brand-ink: #ffffff;
+    --accent: #c25b3f;
+    --gaisyutsu: oklch(0.62 0.13 250);
+    --gaisyutsu-bg: oklch(0.95 0.04 250);
+    --idou:      oklch(0.58 0.13 155);
+    --idou-bg:   oklch(0.95 0.045 155);
+    --zaiseki:   oklch(0.65 0.14 60);
+    --zaiseki-bg:oklch(0.96 0.05 75);
+    --yasumi:    oklch(0.55 0.01 70);
+    --yasumi-bg: oklch(0.93 0.005 70);
+    --jikitatsu: oklch(0.55 0.13 295);
+    --jikitatsu-bg: oklch(0.95 0.04 295);
+
+    --tint-gaisyutsu:       oklch(0.965 0.030 240);
+    --tint-gaisyutsu-hover: oklch(0.945 0.040 240);
+    --tint-idou:            oklch(0.965 0.035 155);
+    --tint-idou-hover:      oklch(0.945 0.045 155);
+    --tint-zaiseki:         var(--surface);
+    --tint-zaiseki-hover:   var(--surface-2);
+    --tint-yasumi:          oklch(0.955 0.004 80);
+    --tint-yasumi-hover:    oklch(0.935 0.006 80);
+    --tint-jikitatsu:       oklch(0.965 0.030 295);
+    --tint-jikitatsu-hover: oklch(0.945 0.040 295);
+
+    --weather-sun-from:    oklch(0.97 0.04 90);
+    --weather-sun-to:      oklch(0.95 0.05 75);
+    --weather-sun-border:  oklch(0.88 0.06 75);
+    --weather-cloud-from:  oklch(0.95 0.012 230);
+    --weather-cloud-to:    oklch(0.92 0.018 220);
+    --weather-cloud-border:oklch(0.86 0.02 230);
+    --weather-rain-from:   oklch(0.94 0.04 230);
+    --weather-rain-to:     oklch(0.90 0.05 235);
+    --weather-rain-border: oklch(0.82 0.06 235);
+
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow-sm: 0 1px 0 rgba(28,28,26,0.04), 0 1px 2px rgba(28,28,26,0.04);
+    --shadow-md: 0 1px 0 rgba(28,28,26,0.05), 0 4px 14px rgba(28,28,26,0.06);
+  }
+
+  :root[data-mode="night"] {
+    --bg:        oklch(0.15 0.012 250);
+    --bg-2:      oklch(0.20 0.014 250);
+    --surface:   oklch(0.20 0.014 250);
+    --surface-2: oklch(0.24 0.016 250);
+    --border:    oklch(0.30 0.018 250);
+    --border-strong: oklch(0.42 0.022 250);
+    --ink:       oklch(0.95 0.008 80);
+    --ink-2:     oklch(0.76 0.010 80);
+    --ink-3:     oklch(0.55 0.010 80);
+
+    --brand:     oklch(0.10 0.020 250);
+    --brand-ink: oklch(0.95 0.008 80);
+    --accent:    oklch(0.70 0.16 30);
+
+    --gaisyutsu:    oklch(0.78 0.14 240);
+    --gaisyutsu-bg: oklch(0.30 0.08 240);
+    --idou:         oklch(0.78 0.14 155);
+    --idou-bg:      oklch(0.30 0.08 155);
+    --zaiseki:      oklch(0.85 0.16 75);
+    --zaiseki-bg:   oklch(0.32 0.10 75);
+    --yasumi:       oklch(0.72 0.012 70);
+    --yasumi-bg:    oklch(0.28 0.008 70);
+    --jikitatsu:    oklch(0.78 0.14 295);
+    --jikitatsu-bg: oklch(0.30 0.08 295);
+
+    --tint-gaisyutsu:       oklch(0.22 0.06 240);
+    --tint-gaisyutsu-hover: oklch(0.26 0.07 240);
+    --tint-idou:            oklch(0.22 0.06 155);
+    --tint-idou-hover:      oklch(0.26 0.07 155);
+    --tint-zaiseki:         var(--surface);
+    --tint-zaiseki-hover:   var(--surface-2);
+    --tint-yasumi:          oklch(0.21 0.012 260);
+    --tint-yasumi-hover:    oklch(0.24 0.014 260);
+    --tint-jikitatsu:       oklch(0.22 0.06 295);
+    --tint-jikitatsu-hover: oklch(0.26 0.07 295);
+
+    --weather-sun-from:     oklch(0.32 0.08 70);
+    --weather-sun-to:       oklch(0.27 0.10 50);
+    --weather-sun-border:   oklch(0.45 0.12 70);
+    --weather-cloud-from:   oklch(0.24 0.022 230);
+    --weather-cloud-to:     oklch(0.22 0.028 220);
+    --weather-cloud-border: oklch(0.36 0.04 230);
+    --weather-rain-from:    oklch(0.24 0.045 230);
+    --weather-rain-to:      oklch(0.22 0.055 235);
+    --weather-rain-border:  oklch(0.36 0.07 235);
+
+    --shadow-sm: 0 1px 0 rgba(0,0,0,0.40), 0 1px 2px rgba(0,0,0,0.32);
+    --shadow-md: 0 1px 0 rgba(0,0,0,0.45), 0 6px 18px rgba(0,0,0,0.40);
+  }
+
+  body {
+    transition: background-color 800ms ease, color 600ms ease;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    font-feature-settings: "palt";
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-feature-settings: normal; }
+  .serif { font-family: "Noto Serif JP", "Noto Sans JP", serif; }
+  button { font-family: inherit; cursor: pointer; }
+  input, select, textarea { font-family: inherit; color: inherit; }
+  input, select, textarea { text-decoration: none !important; }
+  select:focus, input:focus, textarea:focus { outline: none; box-shadow: none; }
+  input::placeholder, textarea::placeholder {
+    color: var(--ink-3);
+    opacity: 0.42;
+  }
+  select.sd-empty-placeholder {
+    color: color-mix(in oklab, var(--ink-3) 42%, transparent) !important;
+  }
+
+  #root { min-height: 100vh; }
+
+  @keyframes sd-toast-in {
+    from { opacity: 0; transform: translate(-50%, 14px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+  }
+  @keyframes sd-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes sd-modal-in {
+    from { opacity: 0; transform: scale(0.96) translateY(8px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  @keyframes sheet-fade-in  { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sheet-fade-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes sheet-up       { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes sheet-down     { from { transform: translateY(0); } to { transform: translateY(100%); } }
+
+  /* ===== Mobile / tablet (<=768px) — slim header, 7 equal cards in one row ===== */
+  @media (max-width: 768px) {
+    :root { --sd-header-height: 42px; }
+
+    /* ---- 紺色ヘッダーバーを 42px まで圧縮 ---- */
+    .sd-app-header {
+      padding: 6px 10px !important;
+      min-height: 0 !important;
+    }
+    .sd-app-header-logo {
+      height: 26px !important;
+    }
+    .sd-app-header-brand-name {
+      display: none !important;
+    }
+    .sd-app-header-title {
+      font-size: 13px !important;
+      letter-spacing: 0 !important;
+    }
+    .sd-app-header-title-sub {
+      display: none !important;
+    }
+    .sd-app-header-date {
+      display: none !important;
+    }
+    .sd-mode-switch {
+      padding: 2px !important;
+    }
+    .sd-mode-btn {
+      padding: 4px 8px !important;
+      font-size: 11px !important;
+      gap: 4px !important;
+    }
+    .sd-mode-btn-text {
+      display: none !important;
+    }
+
+    /* ---- ページ余白詰める ---- */
+    .sd-page {
+      padding: 0 6px 32px !important;
+      max-width: 100% !important;
+    }
+    /* sticky-top を flex 縦並びにし、カードを先頭(紺バー直下)に移動 */
+    .sd-sticky-top {
+      display: flex !important;
+      flex-direction: column !important;
+      padding-top: 0 !important;
+    }
+    .sd-stats-grid  { order: 1 !important; }
+    .sd-title-row   { order: 2 !important; }
+    .sd-table-header { order: 3 !important; }
+
+    /* ---- タイトル行を細く ---- */
+    .sd-title-row {
+      margin-bottom: 3px !important;
+      margin-top: 3px !important;
+      align-items: center !important;
+    }
+    .sd-title-text {
+      font-size: 13px !important;
+    }
+    .sd-title-sub {
+      display: none !important;
+    }
+    .sd-refresh-info {
+      font-size: 10px !important;
+      gap: 4px !important;
+    }
+    .sd-refresh-btn {
+      padding: 4px 7px !important;
+      font-size: 10.5px !important;
+    }
+    .sd-refresh-btn-text {
+      display: none !important;
+    }
+
+    /* ---- 7枚すべて等幅で一列。display:contents 維持で内側 5 枚も直接子要素扱い ---- */
+    .sd-stats-grid {
+      display: grid !important;
+      grid-template-columns: repeat(7, 1fr) !important;
+      gap: 3px !important;
+      margin-bottom: 0 !important;
+    }
+
+    .sd-date-card,
+    .sd-weather-card,
+    .sd-stat-card {
+      padding: 4px 2px !important;
+      gap: 2px !important;
+      border-radius: 6px !important;
+      box-shadow: none !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      height: 56px !important;
+    }
+
+    /* DateCard: 日付テキスト非表示、時刻＋小バッジ */
+    .sd-date-card > div:nth-child(1) {
+      display: none !important;
+    }
+    .sd-date-card > div:nth-child(2) {
+      font-size: 14px !important;
+      line-height: 1 !important;
+    }
+    .sd-date-card > div:nth-child(3) {
+      font-size: 8.5px !important;
+      padding: 1px 5px !important;
+      gap: 2px !important;
+      margin-top: 2px !important;
+    }
+    .sd-date-card > div:nth-child(3) svg {
+      width: 9px !important;
+      height: 9px !important;
+    }
+
+    /* StatCard: アイコン＋数字（バー削除） */
+    .sd-stat-card > div:nth-child(1) {
+      gap: 1px !important;
+      flex-direction: column !important;
+      align-items: center !important;
+    }
+    .sd-stat-card > div:nth-child(1) > div {
+      width: 18px !important;
+      height: 18px !important;
+      border-radius: 5px !important;
+    }
+    .sd-stat-card > div:nth-child(1) > div svg {
+      width: 12px !important;
+      height: 12px !important;
+    }
+    .sd-stat-card > div:nth-child(1) > span {
+      font-size: 8.5px !important;
+      font-weight: 500 !important;
+    }
+    .sd-stat-card > div:nth-child(2) {
+      gap: 1px !important;
+      align-items: baseline !important;
+    }
+    .sd-stat-card > div:nth-child(2) > span.serif {
+      font-size: 15px !important;
+      line-height: 1 !important;
+    }
+    .sd-stat-card > div:nth-child(2) > span:not(.serif) {
+      font-size: 8px !important;
+    }
+    .sd-stat-card > div:nth-child(3) {
+      display: none !important;
+    }
+
+    /* WeatherCard: 場所ピン・詳細表非表示、アイコン＋気温のみ */
+    .sd-weather-card {
+      grid-template-columns: 1fr !important;
+    }
+    .sd-weather-card > div:nth-child(1) {
+      min-width: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 1px !important;
+    }
+    .sd-weather-card > div:nth-child(1) > div:nth-child(1) {
+      display: none !important;
+    }
+    .sd-weather-card > div:nth-child(1) > div:nth-child(2) {
+      margin-top: 0 !important;
+      gap: 4px !important;
+      align-items: center !important;
+    }
+    .sd-weather-card > div:nth-child(1) > div:nth-child(2) svg {
+      width: 18px !important;
+      height: 18px !important;
+    }
+    .sd-weather-card > div:nth-child(1) > div:nth-child(2) > div.serif {
+      font-size: 14px !important;
+      line-height: 1 !important;
+    }
+    .sd-weather-card > div:nth-child(1) > div:nth-child(2) > div.serif span {
+      font-size: 9px !important;
+    }
+    .sd-weather-card > div:nth-child(1) > div:nth-child(3) {
+      display: none !important;
+    }
+    .sd-weather-card > div:nth-child(2) {
+      display: none !important;
+    }
+
+    /* ---- テーブル：横スクロール可。ヘッダ・行の列幅を揃えて圧縮 ---- */
+    .sd-table-header,
+    .sd-table-row {
+      min-width: 700px !important;
+    }
+    /* ヘッダー列を 20px 前後まで圧縮 */
+    .sd-table-header {
+      padding: 3px 8px !important;
+      font-size: 10px !important;
+      line-height: 1.2 !important;
+    }
+    .sd-table-header svg {
+      width: 11px !important;
+      height: 11px !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

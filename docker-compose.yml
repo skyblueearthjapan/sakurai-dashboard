@@ -1,0 +1,27 @@
+services:
+  api:
+    build: ./backend
+    container_name: sd-api
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    environment:
+      SD_DB_PATH: /data/db.sqlite
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  web:
+    build: ./frontend
+    container_name: sd-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8088:80"
