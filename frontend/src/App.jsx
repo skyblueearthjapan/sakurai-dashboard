@@ -153,7 +153,10 @@ const useLocal = (key, initial) => {
 
 export const App = () => {
   const [mode, setMode] = useLocal('sd_mode', 'dashboard');
-  const { staff, loaded, updateStaff, addStaff, deleteStaff, addAttach, removeAttach, resetAll } = useStaff();
+  const {
+    staff, loaded, refresh, updateStaff, addStaff, deleteStaff,
+    addAttach, removeAttach, addEvent, removeEvent, resetAll,
+  } = useStaff();
   const [selectedId, setSelectedId] = useState(null);
   const isMobile = useIsMobile();
 
@@ -216,13 +219,26 @@ export const App = () => {
     showToast({ kind: 'clear', name: m.name });
   };
 
-  const onRefresh = () => {
+  // 「更新する」は実際にサーバから取り直す。時刻ラベルだけ進めると、
+  // 古いデータが新しく見えるだけで、むしろ誤解を強めてしまう。
+  const onRefresh = async () => {
+    try {
+      await refresh();
+    } catch (e) {
+      console.error('refresh failed', e);
+      alert('最新の情報を取得できませんでした。ネットワークを確認してください。');
+      return;
+    }
     const d = new Date();
     setLastUpdate(`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`);
   };
 
   const resetData = async () => {
-    if (confirm('全データを初期値に戻しますか？')) {
+    if (confirm(
+      '全データを初期値に戻しますか？\n\n' +
+      'スタッフ・所在情報・添付に加えて、登録済みの「予定カレンダー」もすべて削除されます。\n' +
+      '予定は他に復元元がありません。この操作は取り消せません。'
+    )) {
       await resetAll();
     }
   };
@@ -240,6 +256,7 @@ export const App = () => {
             staff={staff} now={now}
             updateStaff={handleUpdate}
             addAttach={addAttach} removeAttach={removeAttach}
+            addEvent={addEvent} removeEvent={removeEvent}
             onComplete={onComplete}
             onClear={onClear}
             onSwitchToAdmin={() => setMode('admin')}
@@ -265,6 +282,7 @@ export const App = () => {
           selectedId={selectedId} setSelectedId={setSelectedId}
           updateStaff={handleUpdate}
           addAttach={addAttach} removeAttach={removeAttach}
+          addEvent={addEvent} removeEvent={removeEvent}
           onComplete={onComplete}
           onClear={onClear}
         />
@@ -272,6 +290,7 @@ export const App = () => {
         <AdminPanel
           staff={staff}
           addStaff={addStaff} deleteStaff={deleteStaff} updateStaff={handleUpdate}
+          isMobile={isMobile}
         />
       )}
 

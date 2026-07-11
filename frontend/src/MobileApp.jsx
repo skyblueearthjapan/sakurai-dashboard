@@ -7,9 +7,11 @@ import {
   IconSettings,
 } from './icons.jsx';
 import {
-  STATUS_LIST, STATUS_MAP, PREFECTURES, HQ,
+  STATUS_LIST, STATUS_MAP, PREFECTURES,
   lookupWeather, placeLabel, backLabel,
 } from './data.js';
+import { MemberCalendarSectionM, TeamCalendarViewM } from './MobileCalendar.jsx';
+import { calIsoOf } from './calendarCore.js';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const isoDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
@@ -191,7 +193,7 @@ const sheetField = {
   fontSize: 16, color: 'var(--ink)', outline: 'none', fontFamily: 'inherit',
 };
 
-const DetailSheet = ({ member, now, onClose, updateStaff, onComplete, onClear, openAttach }) => {
+const DetailSheet = ({ member, now, initDate, onClose, updateStaff, onComplete, onClear, openAttach, addEvent, removeEvent }) => {
   const [closing, setClosing] = useState(false);
   const [editing, setEditing] = useState(null);
   const close = () => { setClosing(true); setTimeout(onClose, 220); };
@@ -199,12 +201,10 @@ const DetailSheet = ({ member, now, onClose, updateStaff, onComplete, onClear, o
 
   const s = STATUS_MAP[member.status] || STATUS_MAP['在席'];
   const completed = !!member.completedAt;
+  // 場所行に添える天気（外出先のみ表示）。時刻・天気のカードは画面上部のヘッダーと
+  // 重複するため、カレンダーに置き換えて廃止した。
   const isOutside = member.place?.pref && !member.place.special;
-  const wPref = isOutside ? member.place.pref : HQ.pref;
-  const wLabel = isOutside ? placeLabel(member.place) : HQ.label;
-  const w = lookupWeather(wPref);
-  const ctx = timeContextM(now);
-  const TimeIcon = ctx.icon;
+  const w = isOutside ? lookupWeather(member.place.pref) : null;
 
   const setStatus = (v) => {
     const patch = { status: v };
@@ -472,44 +472,9 @@ const DetailSheet = ({ member, now, onClose, updateStaff, onComplete, onClear, o
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
-            <div style={{
-              flex: 1, padding: '12px 14px', borderRadius: 14,
-              background: 'var(--surface)', border: '1px solid var(--border)',
-              display: 'flex', alignItems: 'center', gap: 10,
-            }}>
-              <div style={{
-                width: 32, height: 32, borderRadius: 9,
-                background: `color-mix(in oklab, ${ctx.tone} 12%, white)`, color: ctx.tone,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-              }}><TimeIcon size={16} stroke={1.8} /></div>
-              <div>
-                <div style={{ fontSize: 10.5, fontWeight: 700, color: ctx.tone, letterSpacing: '0.04em' }}>{ctx.label}</div>
-                <div className="serif mono" style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.1 }}>
-                  {pad2(now.getHours())}<span style={{ color: 'var(--ink-3)' }}>:</span>{pad2(now.getMinutes())}
-                </div>
-              </div>
-            </div>
-            {w && (
-              <div style={{
-                flex: 1, padding: '12px 14px', borderRadius: 14,
-                border: `1px solid var(--weather-${w.kind}-border)`,
-                background: `linear-gradient(135deg, var(--weather-${w.kind}-from), var(--weather-${w.kind}-to))`,
-              }}>
-                <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--ink-2)', display: 'flex', alignItems: 'center', gap: 3,
-                              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  <IconPin size={11} stroke={1.7} />{wLabel}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                  <WX kind={w.kind} size={26} />
-                  <div className="serif" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>
-                    {w.temp}<span style={{ fontSize: 12, color: 'var(--ink-2)' }}>℃</span>
-                  </div>
-                  <span style={{ fontSize: 11.5, color: 'var(--ink-2)' }}>{w.condition}</span>
-                </div>
-              </div>
-            )}
-          </div>
+          {/* 予定カレンダー（個人）：この場で閲覧・追加・削除 */}
+          <MemberCalendarSectionM member={member} now={now} initDate={initDate}
+                                  addEvent={addEvent} removeEvent={removeEvent} />
 
           <button onClick={() => openAttach(member.id)} style={{
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -608,9 +573,15 @@ const AttachSheet = ({ member, onClose, addAttach, removeAttach }) => {
   );
 };
 
-export const MobileApp = ({ staff, now, updateStaff, addAttach, removeAttach, onComplete, onClear, onSwitchToAdmin }) => {
+export const MobileApp = ({ staff, now, updateStaff, addAttach, removeAttach, addEvent, removeEvent, onComplete, onClear, onSwitchToAdmin }) => {
   const [openId, setOpenId] = useState(null);
+  const [openIso, setOpenIso] = useState(null); // 統合カレンダーからタップして来た日付
   const [attachId, setAttachId] = useState(null);
+  const [view, setView] = useState('board'); // 'board' | 'calendar'
+  // 統合カレンダーの表示月と選択日は MobileApp が持つ。タブを往復しても
+  // 「来月を見ていた」状態が消えないようにするため。
+  const [calYm, setCalYm] = useState(() => ({ y: now.getFullYear(), m: now.getMonth() }));
+  const [calSelected, setCalSelected] = useState(() => calIsoOf(now));
 
   const ctx = timeContextM(now);
   const TimeIcon = ctx.icon;
@@ -661,29 +632,72 @@ export const MobileApp = ({ staff, now, updateStaff, addAttach, removeAttach, on
         </div>
       </div>
 
-      <div style={{
-        flexShrink: 0,
-        padding: '10px 0 10px',
-        background: 'var(--bg)',
-        borderBottom: '1px solid var(--border)',
-      }}>
-        <SummaryStrip staff={staff} />
-      </div>
-
-      <div style={{ flex: 1, overflow: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 16px 24px' }}>
-          {staff.map(m => <MemberCard key={m.id} m={m} now={now} onOpen={setOpenId} />)}
-          {staff.length === 0 && (
-            <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-3)' }}>
-              スタッフが登録されていません。
-            </div>
-          )}
+      {/* タブ：所在ボード / 予定カレンダー */}
+      <div style={{ flexShrink: 0, padding: '10px 16px 0', background: 'var(--bg)' }}>
+        <div style={{
+          display: 'flex', padding: 3,
+          background: 'var(--bg-2)', borderRadius: 13,
+          border: '1px solid var(--border)',
+        }}>
+          {[
+            { id: 'board',    label: '所在ボード',     icon: IconUser },
+            { id: 'calendar', label: '予定カレンダー', icon: IconCalendar },
+          ].map(t => {
+            const active = view === t.id;
+            const TabIcon = t.icon;
+            return (
+              <button key={t.id} onClick={() => setView(t.id)} style={{
+                flex: 1, padding: '11px 0', borderRadius: 10, border: 'none',
+                background: active ? 'var(--surface)' : 'transparent',
+                color: active ? 'var(--ink)' : 'var(--ink-3)',
+                boxShadow: active ? 'var(--shadow-sm)' : 'none',
+                fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+              }}>
+                <TabIcon size={15} stroke={1.9} />{t.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
+      {view === 'board' && (
+        <div style={{
+          flexShrink: 0,
+          padding: '10px 0 10px',
+          background: 'var(--bg)',
+          borderBottom: '1px solid var(--border)',
+        }}>
+          <SummaryStrip staff={staff} />
+        </div>
+      )}
+
+      <div style={{ flex: 1, overflow: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        {view === 'board' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 16px 24px' }}>
+            {staff.map(m => (
+              <MemberCard key={m.id} m={m} now={now}
+                onOpen={(id) => { setOpenIso(null); setOpenId(id); }} />
+            ))}
+            {staff.length === 0 && (
+              <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-3)' }}>
+                スタッフが登録されていません。
+              </div>
+            )}
+          </div>
+        ) : (
+          <TeamCalendarViewM staff={staff} now={now}
+            ym={calYm} setYm={setCalYm} selected={calSelected} setSelected={setCalSelected}
+            onOpenMember={(id, iso) => { setOpenIso(iso || null); setOpenId(id); }} />
+        )}
+      </div>
+
       {openMember && (
-        <DetailSheet member={openMember} now={now} onClose={() => setOpenId(null)}
+        <DetailSheet key={openMember.id + ':' + (openIso || '')}
+          member={openMember} now={now} initDate={openIso}
+          onClose={() => setOpenId(null)}
           updateStaff={updateStaff} onComplete={onComplete} onClear={onClear}
+          addEvent={addEvent} removeEvent={removeEvent}
           openAttach={(id) => { setAttachId(id); setOpenId(null); }} />
       )}
       {attachMember && (

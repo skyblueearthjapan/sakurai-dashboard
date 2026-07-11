@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from sse_starlette.sse import EventSourceResponse
 
 from .db import Base, engine, get_db
-from .models import Staff, Attachment
-from .schemas import StaffCreate, StaffOut, StaffPatch, AttachmentIn, AttachmentOut
+from .models import Staff, Attachment, Event
+from .schemas import StaffCreate, StaffOut, StaffPatch, AttachmentIn, AttachmentOut, EventIn, EventOut
 from .events import bus
 from .seed import INITIAL_STAFF
 from . import cloudflare
@@ -31,6 +31,11 @@ def staff_to_out(s: Staff) -> dict[str, Any]:
         "attachments": [
             {"id": a.id, "name": a.name, "size": a.size, "type": a.type, "date": a.date}
             for a in s.attachments
+        ],
+        "events": [
+            {"id": e.id, "date": e.date, "endDate": e.end_date,
+             "title": e.title, "time": e.time, "kind": e.kind}
+            for e in s.events
         ],
     }
 
@@ -186,8 +191,55 @@ async def remove_attachment(staff_id: str, attach_id: str, db: Session = Depends
         await bus.publish("staff.updated", staff_to_out(s))
 
 
+MAX_EVENTS_PER_STAFF = 500
+
+
+@app.post("/api/staff/{staff_id}/events", response_model=EventOut, status_code=201)
+async def add_event(staff_id: str, payload: EventIn, db: Session = Depends(get_db)):
+    s = db.get(Staff, staff_id)
+    if not s:
+        raise HTTPException(404, "staff not found")
+    # 予定の追加は毎回そのスタッフの全オブジェクト（予定・添付を含む）を SSE で再配信する。
+    # 件数が無制限だと N 件目の追加コストが O(N) になり、暴走リトライ 1 つで
+    # 同居サービスごと VPS を巻き添えにできてしまう。10 人規模には十分すぎる上限を置く。
+    count = db.execute(
+        select(func.count(Event.id)).where(Event.staff_id == staff_id)
+    ).scalar()
+    if count >= MAX_EVENTS_PER_STAFF:
+        raise HTTPException(409, f"too many events (max {MAX_EVENTS_PER_STAFF})")
+    e = Event(
+        id="ev" + secrets.token_hex(6),
+        staff_id=staff_id,
+        date=payload.date,
+        end_date=payload.endDate,
+        title=payload.title,
+        time=payload.time,
+        kind=payload.kind,
+    )
+    db.add(e)
+    db.commit()
+    db.refresh(s)
+    await bus.publish("staff.updated", staff_to_out(s))
+    return {"id": e.id, "date": e.date, "endDate": e.end_date,
+            "title": e.title, "time": e.time, "kind": e.kind}
+
+
+@app.delete("/api/staff/{staff_id}/events/{event_id}", status_code=204)
+async def remove_event(staff_id: str, event_id: str, db: Session = Depends(get_db)):
+    e = db.get(Event, event_id)
+    if not e or e.staff_id != staff_id:
+        raise HTTPException(404, "event not found")
+    db.delete(e)
+    db.commit()
+    s = db.get(Staff, staff_id)
+    if s:
+        await bus.publish("staff.updated", staff_to_out(s))
+
+
 @app.post("/api/reset", status_code=204)
 async def reset_data(db: Session = Depends(get_db)):
+    # SQLite は FK の ON DELETE CASCADE が既定で無効なため、子テーブルを先に明示削除する
+    db.query(Event).delete()
     db.query(Attachment).delete()
     db.query(Staff).delete()
     db.commit()

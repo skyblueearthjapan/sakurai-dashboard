@@ -9,11 +9,9 @@ import {
   STATUS_LIST, STATUS_MAP, PREFECTURES, HQ,
   lookupWeather, placeLabel, backLabel,
 } from './data.js';
-
-const dashStyles = {
-  page: { padding: '28px 36px 60px', maxWidth: 1480, margin: '0 auto' },
-  content: {},
-};
+import { Avatar } from './Avatar.jsx';
+import { TeamCalendar, MemberCalendarPanel, MemberCalendarModal } from './Calendar.jsx';
+import { calIsoOf } from './calendarCore.js';
 
 export const StatusBadge = ({ status }) => {
   const s = STATUS_MAP[status];
@@ -37,25 +35,8 @@ function timeContext(now) {
   if (h >= 6 && h < 20) {
     return { icon: IconBriefcase, label: '業務中',   tone: 'oklch(0.52 0.12 240)' };
   }
-  return     { icon: IconBed,       label: '就寢時間', tone: 'oklch(0.55 0.12 280)' };
+  return     { icon: IconBed,       label: '就寝時間', tone: 'oklch(0.55 0.12 280)' };
 }
-
-export const Avatar = ({ name, status }) => {
-  const s = STATUS_MAP[status];
-  const c = s ? `var(--${s.tone})` : 'var(--ink-3)';
-  const bg = s ? `var(--${s.tone}-bg)` : 'var(--bg-2)';
-  return (
-    <div style={{
-      width: 34, height: 34, borderRadius: '50%',
-      background: bg, color: c,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontWeight: 700, fontSize: 14, flexShrink: 0,
-      border: `1px solid color-mix(in oklab, ${c} 22%, transparent)`,
-    }}>
-      {name.charAt(0)}
-    </div>
-  );
-};
 
 const WeatherIcon = ({ kind, size = 22 }) => {
   if (kind === 'sun')   return <IconSun   size={size} stroke={1.5} style={{ color: '#e0a23a' }} />;
@@ -457,6 +438,23 @@ const AttachButton = ({ count, onClick }) => (
   </button>
 );
 
+const CalendarButton = ({ count, onClick }) => (
+  <button onClick={(e) => { e.stopPropagation(); onClick(); }}
+    title="予定カレンダー"
+    style={{
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+      width: 44, height: 32, borderRadius: 8,
+      border: `1px solid ${count > 0 ? 'var(--border-strong)' : 'var(--border)'}`,
+      background: count > 0 ? 'var(--surface-2)' : 'transparent',
+      color: count > 0 ? 'var(--ink)' : 'var(--ink-3)',
+      fontSize: 12, fontWeight: 700, cursor: 'pointer',
+      fontFamily: 'inherit',
+    }}>
+    <IconCalendar size={13} stroke={1.7} />
+    {count > 0 && <span className="mono">{count}</span>}
+  </button>
+);
+
 const iconBtnSm = {
   width: 28, height: 28, borderRadius: 6,
   background: 'var(--surface)', color: 'var(--ink-2)',
@@ -703,11 +701,14 @@ const ROW_TINT = {
   '直帰':   { base: 'var(--tint-jikitatsu)', hover: 'var(--tint-jikitatsu-hover)' },
 };
 
-const MemberRow = ({ m, isOpen, onOpenDetail, updateStaff, openAttach, now }) => {
+const MemberRow = ({ m, isOpen, onOpenDetail, updateStaff, openAttach, openCal, now }) => {
   const tint = ROW_TINT[m.status] || ROW_TINT['在席'];
   const [hovering, setHovering] = useState(false);
   const completed = !!m.completedAt;
   const bg = hovering ? tint.hover : tint.base;
+  // 今日以降の予定件数（カレンダーボタンのバッジ）
+  const todayIso = calIsoOf(now);
+  const upcoming = (m.events || []).filter(e => (e.endDate || e.date) >= todayIso).length;
   return (
     <div
       onClick={() => onOpenDetail(m.id)}
@@ -717,7 +718,7 @@ const MemberRow = ({ m, isOpen, onOpenDetail, updateStaff, openAttach, now }) =>
       style={{
         position: 'relative',
         display: 'grid',
-        gridTemplateColumns: '180px 100px 200px 2.2fr 200px 1.2fr 56px',
+        gridTemplateColumns: '180px 100px 200px 2.2fr 200px 1.2fr 100px',
         alignItems: 'center', gap: 14,
         padding: '12px 20px',
         borderBottom: '1px solid var(--border)',
@@ -779,8 +780,9 @@ const MemberRow = ({ m, isOpen, onOpenDetail, updateStaff, openAttach, now }) =>
       <InlineText value={m.memo} onChange={(v) => updateStaff(m.id, { memo: v })}
                   placeholder="ひとことメモ" />
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}
            onClick={(e) => e.stopPropagation()}>
+        <CalendarButton count={upcoming} onClick={() => openCal(m.id)} />
         <AttachButton count={m.attachments?.length || 0} onClick={() => openAttach(m.id)} />
       </div>
     </div>
@@ -800,7 +802,7 @@ const ShareSection = ({ label, accent, children }) => (
   </div>
 );
 
-const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, onComplete, onClear, now }) => {
+const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, addEvent, removeEvent, onComplete, onClear, now }) => {
   if (!member) return null;
   const s = STATUS_MAP[member.status] || STATUS_MAP['在席'];
   const completed = !!member.completedAt;
@@ -809,12 +811,7 @@ const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, onComplet
   const wPref  = isOutside ? member.place.pref : HQ.pref;
   const wLabel = isOutside ? placeLabel(member.place) : HQ.label;
   const placeText = placeLabel(member.place);
-
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mi = String(now.getMinutes()).padStart(2, '0');
   const week = ['日','月','火','水','木','金','土'][now.getDay()];
-  const ctx = timeContext(now);
-  const TimeIcon = ctx.icon;
 
   const setStatus = (v) => {
     const patch = { status: v };
@@ -832,7 +829,7 @@ const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, onComplet
       animation: 'sd-fade-in 180ms ease-out',
     }}>
       <div onClick={(e) => e.stopPropagation()} style={{
-        width: 820, maxWidth: '95vw', maxHeight: '92vh', overflow: 'auto',
+        width: '94vw', maxWidth: 1800, maxHeight: '94vh', overflow: 'auto',
         background: 'var(--surface)', borderRadius: 18,
         boxShadow: '0 32px 80px rgba(0,0,0,0.30)',
         border: '1px solid var(--border)',
@@ -915,96 +912,102 @@ const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, onComplet
           </div>
         </div>
 
+        {/* 左：本日の所在情報 / 右：予定カレンダー */}
         <div style={{
-          padding: '24px 36px 20px',
-          display: 'grid', gridTemplateColumns: '1fr 240px', gap: 28,
-          alignItems: 'flex-start',
+          padding: '20px 28px 18px',
+          display: 'grid', gridTemplateColumns: '360px 1fr', gap: 24,
+          alignItems: 'stretch',
         }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <ShareSection label="いま何をしている" accent={`var(--${s.tone})`}>
-              <InlineText
-                value={member.client}
-                onChange={(v) => updateStaff(member.id, { client: v })}
-                placeholder="例：A社 / 定例訪問 / 打合せ"
-                textStyle={{ fontSize: 24, fontWeight: 700, padding: '8px 10px', lineHeight: 1.35 }}
-                decorationStyle={completed ? { textDecoration: 'line-through', color: 'var(--ink-3)', fontWeight: 500 } : null}
-              />
-            </ShareSection>
+          <div style={{
+            border: '1px solid var(--border)', borderRadius: 14,
+            background: 'var(--surface)', overflow: 'hidden',
+            boxShadow: 'var(--shadow-sm)',
+          }}>
+            <div style={{
+              padding: '12px 16px', borderBottom: '1px solid var(--border)',
+              background: `color-mix(in oklab, var(--${s.tone}) 7%, var(--surface))`,
+              display: 'flex', alignItems: 'center', gap: 9,
+            }}>
+              <span style={{
+                padding: '3px 10px', borderRadius: 999,
+                background: 'var(--brand)', color: 'var(--brand-ink)',
+                fontSize: 11, fontWeight: 700, flexShrink: 0, lineHeight: 1.5,
+              }}>今日</span>
+              <span className="serif" style={{ fontSize: 15, fontWeight: 700 }}>
+                {now.getMonth() + 1}月{now.getDate()}日（{week}）の予定
+              </span>
+              <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--ink-3)', fontWeight: 500 }}>
+                本日の所在・用件
+              </span>
+            </div>
 
-            <ShareSection label="いつ戻る" accent={`var(--${s.tone})`}>
-              <div style={{ display: 'inline-flex', alignItems: 'center' }}>
-                <InlineReturn value={member.back}
-                              onChange={(v) => updateStaff(member.id, { back: v })}
-                              now={now}
-                              fontSize={22} />
-              </div>
-            </ShareSection>
+            <div style={{ padding: '16px 18px 18px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <ShareSection label="いま何をしている" accent={`var(--${s.tone})`}>
+                <InlineText
+                  value={member.client}
+                  onChange={(v) => updateStaff(member.id, { client: v })}
+                  placeholder="例：A社 / 定例訪問 / 打合せ"
+                  textStyle={{ fontSize: 19, fontWeight: 700, padding: '8px 10px', lineHeight: 1.35 }}
+                  decorationStyle={completed ? { textDecoration: 'line-through', color: 'var(--ink-3)', fontWeight: 500 } : null}
+                />
+              </ShareSection>
 
-            <ShareSection label="メモ" accent={`var(--${s.tone})`}>
-              <InlineText
-                value={member.memo}
-                onChange={(v) => updateStaff(member.id, { memo: v })}
-                placeholder="ひとことメモ"
-                textStyle={{ fontSize: 16, padding: '7px 10px' }}
-              />
-            </ShareSection>
+              <ShareSection label="いつ戻る" accent={`var(--${s.tone})`}>
+                <div style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  <InlineReturn value={member.back}
+                                onChange={(v) => updateStaff(member.id, { back: v })}
+                                now={now}
+                                fontSize={17} />
+                </div>
+              </ShareSection>
 
-            <button onClick={() => { onClose(); openAttach(member.id); }}
-              style={{
-                marginTop: 4, alignSelf: 'flex-start',
-                display: 'inline-flex', alignItems: 'center', gap: 8,
-                padding: '10px 16px', borderRadius: 10,
-                border: '1px solid var(--border-strong)', background: 'var(--surface)',
-                color: 'var(--ink)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
-                fontFamily: 'inherit',
+              <ShareSection label="メモ" accent={`var(--${s.tone})`}>
+                <InlineText
+                  value={member.memo}
+                  onChange={(v) => updateStaff(member.id, { memo: v })}
+                  placeholder="ひとことメモ"
+                  textStyle={{ fontSize: 16, padding: '7px 10px' }}
+                />
+              </ShareSection>
+
+              <div style={{
+                padding: '10px 12px', borderRadius: 12,
+                background: 'var(--surface-2)', border: '1px solid var(--border)',
               }}>
-              <IconPaperclip size={15} stroke={1.8} />
-              添付資料{member.attachments?.length ? `（${member.attachments.length}件）` : ''}を開く
-            </button>
+                <div style={{
+                  fontSize: 11, fontWeight: 700, color: 'var(--ink-3)',
+                  letterSpacing: '0.06em', marginBottom: 4,
+                }}>場所を変更</div>
+                <InlinePlace value={member.place}
+                             onChange={(v) => updateStaff(member.id, { place: v })}
+                             fontSize={14} />
+              </div>
+
+              <WeatherCard pref={wPref} label={wLabel} compact />
+
+              <button onClick={() => { onClose(); openAttach(member.id); }}
+                style={{
+                  alignSelf: 'flex-start',
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  padding: '10px 16px', borderRadius: 10,
+                  border: '1px solid var(--border-strong)', background: 'var(--surface)',
+                  color: 'var(--ink)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}>
+                <IconPaperclip size={15} stroke={1.8} />
+                添付資料{member.attachments?.length ? `（${member.attachments.length}件）` : ''}を開く
+              </button>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{
-              padding: '12px 14px', borderRadius: 12,
-              background: 'var(--surface-2)', border: '1px solid var(--border)',
-              display: 'flex', alignItems: 'center', gap: 10,
-            }}>
-              <div style={{
-                width: 30, height: 30, borderRadius: 8,
-                background: `color-mix(in oklab, ${ctx.tone} 12%, white)`,
-                color: ctx.tone,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                flexShrink: 0,
-              }}>
-                <TimeIcon size={15} stroke={1.8} />
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: ctx.tone, letterSpacing: '0.04em' }}>
-                  {ctx.label}
-                </div>
-                <div className="serif mono" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.1 }}>
-                  {hh}<span style={{ color: 'var(--ink-3)' }}>:</span>{mi}
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2 }}>
-                  {now.getFullYear()}/{now.getMonth()+1}/{now.getDate()}（{week}）
-                </div>
-              </div>
-            </div>
-
-            <WeatherCard pref={wPref} label={wLabel} compact />
-
-            <div style={{
-              padding: '10px 12px', borderRadius: 12,
-              background: 'var(--surface-2)', border: '1px solid var(--border)',
-            }}>
-              <div style={{
-                fontSize: 11, fontWeight: 700, color: 'var(--ink-3)',
-                letterSpacing: '0.06em', marginBottom: 4,
-              }}>場所を変更</div>
-              <InlinePlace value={member.place}
-                           onChange={(v) => updateStaff(member.id, { place: v })}
-                           fontSize={14} />
-            </div>
+          <div style={{
+            border: '1px solid var(--border)', borderRadius: 14,
+            background: 'var(--surface)', overflow: 'hidden',
+            boxShadow: 'var(--shadow-sm)',
+            display: 'flex', flexDirection: 'column',
+          }}>
+            <MemberCalendarPanel key={member.id} member={member} now={now}
+                                 addEvent={addEvent} removeEvent={removeEvent} radius={13} />
           </div>
         </div>
 
@@ -1063,7 +1066,7 @@ const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, onComplet
   );
 };
 
-export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSelectedId, updateStaff, addAttach, removeAttach, onComplete, onClear }) => {
+export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSelectedId, updateStaff, addAttach, removeAttach, addEvent, removeEvent, onComplete, onClear }) => {
   const counts = Object.fromEntries(STATUS_LIST.map(s => [s.key,
     staff.filter(m => m.status === s.key).length
   ]));
@@ -1072,6 +1075,11 @@ export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSe
 
   const [attachOpen, setAttachOpen] = useState(null);
   const attachMember = staff.find(m => m.id === attachOpen) || null;
+
+  const [calOpen, setCalOpen] = useState(null);   // カレンダーを開いているメンバー id
+  const [calInit, setCalInit] = useState(null);   // 初期選択日（統合カレンダーから飛んだとき）
+  const calMember = staff.find(m => m.id === calOpen) || null;
+  const openCal = (id, dateIso) => { setCalInit(dateIso || null); setCalOpen(id); };
 
   return (
     <div className="sd-page" style={{ padding: '0 36px 60px', maxWidth: 1480, margin: '0 auto' }}>
@@ -1119,7 +1127,7 @@ export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSe
 
         <div className="sd-table-header" style={{
           display: 'grid',
-          gridTemplateColumns: '180px 100px 200px 2.2fr 200px 1.2fr 56px',
+          gridTemplateColumns: '180px 100px 200px 2.2fr 200px 1.2fr 100px',
           gap: 14, padding: '14px 20px',
           background: 'var(--surface-2)',
           border: '1px solid var(--border)',
@@ -1137,7 +1145,7 @@ export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSe
           <div>お客様・案件・用件</div>
           <div>戻り予定</div>
           <div>メモ</div>
-          <div style={{ textAlign: 'right' }}>添付</div>
+          <div style={{ textAlign: 'right' }}>予定・添付</div>
         </div>
       </div>
 
@@ -1157,6 +1165,7 @@ export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSe
             onOpenDetail={(id) => setSelectedId(id)}
             updateStaff={updateStaff}
             openAttach={setAttachOpen}
+            openCal={openCal}
             now={now}
           />
         ))}
@@ -1167,8 +1176,10 @@ export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSe
         )}
       </div>
 
+      <TeamCalendar staff={staff} now={now} onOpenMember={openCal} />
+
       <div style={{ marginTop: 18, textAlign: 'center', fontSize: 12, color: 'var(--ink-3)' }}>
-        メンバー行をクリックすると詳細カードが開きます。詳細カード内で編集・完了・クリアを行えます。
+        メンバー行をクリックすると詳細カードが開きます。行末のカレンダーボタンから各自の予定（1〜2ヶ月先も可）を入力できます。
       </div>
 
       <AttachModal member={attachMember}
@@ -1178,9 +1189,18 @@ export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSe
                          onClose={() => setSelectedId(null)}
                          openAttach={setAttachOpen}
                          updateStaff={updateStaff}
+                         addEvent={addEvent} removeEvent={removeEvent}
                          onComplete={onComplete}
                          onClear={onClear}
                          now={now} />
+      {calMember && (
+        <MemberCalendarModal
+          key={calMember.id + ':' + (calInit || '')}
+          member={calMember} now={now} initDate={calInit}
+          onClose={() => setCalOpen(null)}
+          addEvent={addEvent} removeEvent={removeEvent}
+        />
+      )}
     </div>
   );
 };

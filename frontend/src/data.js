@@ -9,6 +9,17 @@ export const STATUS_LIST = [
 export const ROLE_OPTIONS = ['代表', '営業', '技術', '工事', '事務'];
 export const STATUS_MAP = Object.fromEntries(STATUS_LIST.map(s => [s.key, s]));
 
+// 予定カレンダーの区分（色はステータスのトーンを再利用）。
+// キーはバックエンド schemas.py の EVENT_KINDS と一致させること。
+export const EVENT_KINDS = [
+  { key: '訪問',   tone: 'gaisyutsu' },
+  { key: '工事',   tone: 'idou' },
+  { key: '社内',   tone: 'zaiseki' },
+  { key: '休み',   tone: 'yasumi' },
+  { key: 'その他', tone: 'jikitatsu' },
+];
+export const EVENT_KIND_MAP = Object.fromEntries(EVENT_KINDS.map(k => [k.key, k]));
+
 export const PREFECTURES = [
   '北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県',
   '茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県',

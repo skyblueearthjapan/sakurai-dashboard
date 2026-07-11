@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { IconPlus, IconPencil, IconCheck, IconTrash } from './icons.jsx';
 import { ROLE_OPTIONS } from './data.js';
-import { Avatar } from './Dashboard.jsx';
+import { Avatar } from './Avatar.jsx';
 import { api } from './api.js';
 
 const adminStyles = {
@@ -60,7 +60,7 @@ const Select = ({ value, onChange, options, style }) => (
   </select>
 );
 
-const AccessEmailSection = () => {
+const AccessEmailSection = ({ isMobile }) => {
   const [emails, setEmails] = useState([]);
   const [enabled, setEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -132,20 +132,25 @@ const AccessEmailSection = () => {
         </div>
       )}
 
-      <div style={{ ...adminStyles.card, padding: 20 }}>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+      <div style={{ ...adminStyles.card, padding: isMobile ? 14 : 20 }}>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 16,
+                      flexDirection: isMobile ? 'column' : 'row' }}>
           <input
             type="email"
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') onAdd(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) onAdd(); }}
             placeholder="追加するメールアドレス（例：tanaka@example.com）"
             disabled={busy || !enabled}
             spellCheck={false} autoComplete="off"
-            style={{ ...adminStyles.field, flex: 1 }}
+            inputMode="email"
+            style={{ ...adminStyles.field, flex: 1, fontSize: isMobile ? 16 : 13.5,
+                     padding: isMobile ? '11px 12px' : '8px 12px' }}
           />
           <button onClick={onAdd} disabled={busy || !enabled || !newEmail.trim()}
                   style={{ ...adminStyles.primaryBtn,
+                           justifyContent: 'center',
+                           padding: isMobile ? '12px 16px' : '9px 16px',
                            opacity: (busy || !enabled || !newEmail.trim()) ? 0.5 : 1 }}>
             <IconPlus size={14} stroke={2} /> 追加
           </button>
@@ -171,14 +176,17 @@ const AccessEmailSection = () => {
             {emails.map(email => (
               <div key={email} style={{
                 display: 'flex', alignItems: 'center', gap: 10,
-                padding: '10px 14px', borderRadius: 8,
+                padding: isMobile ? '10px 12px' : '10px 14px', borderRadius: 8,
                 border: '1px solid var(--border)', background: 'var(--surface-2)',
               }}>
-                <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }} className="mono">{email}</span>
+                <span style={{ flex: 1, minWidth: 0, fontSize: isMobile ? 13 : 14, fontWeight: 500,
+                               overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} className="mono">{email}</span>
                 <button onClick={() => onRemove(email)} disabled={busy}
                         title="削除"
-                        style={{ ...adminStyles.iconBtn, color: 'var(--accent)' }}>
-                  <IconTrash size={13} stroke={1.7} />
+                        style={{ ...adminStyles.iconBtn,
+                                 width: isMobile ? 38 : 30, height: isMobile ? 38 : 30,
+                                 flexShrink: 0, color: 'var(--accent)' }}>
+                  <IconTrash size={14} stroke={1.7} />
                 </button>
               </div>
             ))}
@@ -195,7 +203,7 @@ const AccessEmailSection = () => {
   );
 };
 
-export const AdminPanel = ({ staff, addStaff, deleteStaff, updateStaff }) => {
+export const AdminPanel = ({ staff, addStaff, deleteStaff, updateStaff, isMobile }) => {
   const [editing, setEditing] = useState(null);
   const [newStaff, setNewStaff] = useState({ name: '', role: '営業' });
 
@@ -206,16 +214,21 @@ export const AdminPanel = ({ staff, addStaff, deleteStaff, updateStaff }) => {
   };
 
   return (
-    <div style={adminStyles.page}>
-      <div style={{ marginBottom: 20 }}>
-        <div className="serif" style={{ fontSize: 22, fontWeight: 700 }}>スタッフマスタ</div>
+    <div style={{ ...adminStyles.page, padding: isMobile ? '16px 12px 56px' : '28px 36px 60px' }}>
+      <div style={{ marginBottom: isMobile ? 16 : 20 }}>
+        <div className="serif" style={{ fontSize: isMobile ? 19 : 22, fontWeight: 700 }}>スタッフマスタ</div>
         <div style={{ fontSize: 13, color: 'var(--ink-2)', marginTop: 4 }}>
           ダッシュボードに表示するスタッフの登録・編集・削除を行います。<br/>
           所在・案件・戻り予定などの日々の情報は、ダッシュボード上で直接編集してください。
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: 20 }}>
+      <div style={{
+        display: isMobile ? 'flex' : 'grid',
+        flexDirection: isMobile ? 'column' : undefined,
+        gridTemplateColumns: isMobile ? undefined : '300px 1fr',
+        gap: isMobile ? 16 : 20,
+      }}>
         <div style={{ ...adminStyles.card, padding: 20, height: 'fit-content' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
             <div style={{
@@ -259,7 +272,7 @@ export const AdminPanel = ({ staff, addStaff, deleteStaff, updateStaff }) => {
           </div>
           <div style={{
             ...adminStyles.tableHead,
-            display: 'grid',
+            display: isMobile ? 'none' : 'grid',
             gridTemplateColumns: '90px 1.4fr 1fr 120px',
             gap: 12, padding: '12px 20px',
           }}>
@@ -271,6 +284,60 @@ export const AdminPanel = ({ staff, addStaff, deleteStaff, updateStaff }) => {
 
           {staff.map(m => {
             const isEdit = editing === m.id;
+            if (isMobile) {
+              return (
+                <div key={m.id} style={{
+                  padding: '12px 14px',
+                  borderBottom: '1px solid var(--border)',
+                  background: isEdit ? 'var(--surface-2)' : 'transparent',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Avatar name={m.name} status={m.status} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      {isEdit ? (
+                        <input value={m.name} autoFocus
+                               onChange={(e) => updateStaff(m.id, { name: e.target.value })}
+                               style={{ ...adminStyles.field, fontSize: 16 }} />
+                      ) : (
+                        <div style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</div>
+                      )}
+                      {!isEdit && (
+                        <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 2 }}>
+                          <span style={{ color: 'var(--ink-2)' }}>{m.role}</span>
+                          <span className="mono" style={{ marginLeft: 8 }}>{m.id}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                      {isEdit ? (
+                        <button onClick={() => setEditing(null)}
+                                style={{ ...adminStyles.iconBtn, width: 38, height: 38, color: '#3aa86b', borderColor: '#3aa86b' }}>
+                          <IconCheck size={16} stroke={2} />
+                        </button>
+                      ) : (
+                        <button onClick={() => setEditing(m.id)}
+                                style={{ ...adminStyles.iconBtn, width: 38, height: 38 }} title="編集">
+                          <IconPencil size={15} stroke={1.7} />
+                        </button>
+                      )}
+                      <button onClick={() => {
+                        if (confirm(`${m.name} さんをマスタから削除しますか？`)) deleteStaff(m.id);
+                      }} style={{ ...adminStyles.iconBtn, width: 38, height: 38, color: 'var(--accent)' }} title="削除">
+                        <IconTrash size={15} stroke={1.7} />
+                      </button>
+                    </div>
+                  </div>
+                  {isEdit && (
+                    <div style={{ marginTop: 10 }}>
+                      <Field label="役職・職種">
+                        <Select value={m.role} onChange={(v) => updateStaff(m.id, { role: v })}
+                                options={ROLE_OPTIONS} style={{ fontSize: 16, padding: '11px 12px' }} />
+                      </Field>
+                    </div>
+                  )}
+                </div>
+              );
+            }
             return (
               <div key={m.id} style={{
                 display: 'grid',
@@ -319,7 +386,7 @@ export const AdminPanel = ({ staff, addStaff, deleteStaff, updateStaff }) => {
         </div>
       </div>
 
-      <AccessEmailSection />
+      <AccessEmailSection isMobile={isMobile} />
     </div>
   );
 };
