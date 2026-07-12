@@ -120,6 +120,13 @@ export function calTeamByDate(staff) {
   return byDate;
 }
 
+// 指定日にかかっている予定（連日予定は期間内なら該当する）。時刻順・時刻なしは後ろ。
+export function calEventsOn(events, iso) {
+  return (events || [])
+    .filter(e => e.date <= iso && (e.endDate || e.date) >= iso)
+    .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+}
+
 // 全員分の連日予定（スパンバー描画用）
 export const calTeamSpanEvents = (staff) =>
   staff.flatMap((mem) => (mem.events || []).filter(calIsSpan).map((e) => ({ ...e, member: mem })));

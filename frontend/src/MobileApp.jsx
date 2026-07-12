@@ -11,7 +11,37 @@ import {
   lookupWeather, placeLabel, backLabel,
 } from './data.js';
 import { MemberCalendarSectionM, TeamCalendarViewM } from './MobileCalendar.jsx';
-import { calIsoOf } from './calendarCore.js';
+import { calIsoOf, calEventsOn, calKind, calMD, calSpanDays } from './calendarCore.js';
+
+// 今日にかかっているカレンダー予定のチップ（案件欄の下に出す）
+const TodayEventChipsM = ({ events, now }) => {
+  const todays = calEventsOn(events, calIsoOf(now));
+  if (!todays.length) return null;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
+      {todays.map(e => {
+        const k = calKind(e.kind);
+        const days = calSpanDays(e);
+        return (
+          <span key={e.id} style={{
+            display: 'inline-flex', alignItems: 'center', gap: 4,
+            maxWidth: '100%', minWidth: 0,
+            padding: '3px 9px', borderRadius: 999,
+            background: `var(--${k.tone}-bg)`, color: `var(--${k.tone})`,
+            border: `1px solid color-mix(in oklab, var(--${k.tone}) 22%, transparent)`,
+            fontSize: 12, fontWeight: 700, lineHeight: 1.5,
+            whiteSpace: 'nowrap', overflow: 'hidden',
+          }}>
+            <IconCalendar size={11} stroke={1.9} style={{ flexShrink: 0 }} />
+            {e.time && <span className="mono" style={{ fontWeight: 600, opacity: 0.85 }}>{e.time}</span>}
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.title}</span>
+            {days > 1 && <span style={{ fontSize: 10, fontWeight: 700, opacity: 0.8, flexShrink: 0 }}>{days}日間</span>}
+          </span>
+        );
+      })}
+    </div>
+  );
+};
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const isoDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
@@ -134,6 +164,7 @@ const MemberCard = ({ m, now, onOpen }) => {
             <IconCheck size={11} stroke={2.6} /><span className="mono">{m.completedAt}</span>完了
           </span>
         )}
+        <TodayEventChipsM events={m.events} now={now} />
       </div>
 
       <div style={{
@@ -212,6 +243,16 @@ const DetailSheet = ({ member, now, initDate, onClose, updateStaff, onComplete, 
     else if (v === '休み')  patch.place = { special: 'off' };
     else if (member.place?.special) patch.place = { pref: '', city: '' };
     updateStaff(member.id, patch);
+  };
+
+  const todaysEvents = calEventsOn(member.events, calIsoOf(now));
+
+  // 予定の用件を「お客様・案件・用件」に写す。既存の入力を黙って消さない。
+  const applyEventToClient = (e) => {
+    const current = (member.client || '').trim();
+    if (current && current !== e.title
+        && !confirm(`「お客様・案件・用件」を書き換えますか？\n\n現在：${current}\n変更後：${e.title}`)) return;
+    updateStaff(member.id, { client: e.title });
   };
 
   const back = member.back || { type: 'undecided' };
@@ -394,6 +435,40 @@ const DetailSheet = ({ member, now, initDate, onClose, updateStaff, onComplete, 
                       {member.client || <span style={{ fontWeight: 500 }}>予定なし（タップで入力）</span>}
                     </div>
                   )}
+                  {/* カレンダーに入れた今日の予定。用件（client）とは別データなので
+                      ここに見せて、タップ 1 回で用件へ写せるようにする。 */}
+                  {todaysEvents.map(e => {
+                    const k = calKind(e.kind);
+                    const days = calSpanDays(e);
+                    return (
+                      <div key={e.id} style={{
+                        display: 'flex', alignItems: 'center', gap: 8, marginTop: 8,
+                        padding: '8px 10px', borderRadius: 11,
+                        background: 'var(--surface-2)', border: '1px solid var(--border)',
+                      }}>
+                        <span style={{
+                          padding: '2px 8px', borderRadius: 999, flexShrink: 0,
+                          background: `var(--${k.tone}-bg)`, color: `var(--${k.tone})`,
+                          fontSize: 10.5, fontWeight: 700, lineHeight: 1.4,
+                        }}>{k.key}</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</div>
+                          {(e.time || days > 1) && (
+                            <div className="mono" style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 1 }}>
+                              {days > 1 ? `${calMD(e.date)}〜${calMD(e.endDate)}・${days}日間${e.time ? `・${e.time}` : ''}` : e.time}
+                            </div>
+                          )}
+                        </div>
+                        <button onClick={() => applyEventToClient(e)}
+                          style={{
+                            flexShrink: 0, padding: '7px 11px', borderRadius: 9,
+                            border: '1px solid var(--border-strong)', background: 'var(--surface)',
+                            color: 'var(--ink-2)', fontSize: 12, fontWeight: 700,
+                            cursor: 'pointer', fontFamily: 'inherit',
+                          }}>用件に反映</button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

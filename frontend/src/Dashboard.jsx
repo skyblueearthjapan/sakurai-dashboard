@@ -11,7 +11,48 @@ import {
 } from './data.js';
 import { Avatar } from './Avatar.jsx';
 import { TeamCalendar, MemberCalendarPanel, MemberCalendarModal } from './Calendar.jsx';
-import { calIsoOf } from './calendarCore.js';
+import { calIsoOf, calEventsOn, calKind, calMD, calSpanDays } from './calendarCore.js';
+
+// 今日にかかっているカレンダー予定を、案件欄の下に小さく並べる。
+// 「お客様・案件・用件」(client) と カレンダーの予定 (events) は別のデータなので、
+// カレンダーに入れただけではボードに出てこない。ここで見えるようにする。
+const TodayEventChips = ({ events, now, size = 'row' }) => {
+  const todays = calEventsOn(events, calIsoOf(now));
+  if (!todays.length) return null;
+  const small = size === 'row';
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: small ? 3 : 6 }}>
+      {todays.map(e => {
+        const k = calKind(e.kind);
+        const days = calSpanDays(e);
+        return (
+          <span key={e.id}
+            title={days > 1 ? `${calMD(e.date)}〜${calMD(e.endDate)}（${days}日間）の予定` : '本日の予定'}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 4,
+              maxWidth: '100%', minWidth: 0,
+              padding: small ? '2px 7px' : '3px 9px',
+              borderRadius: 999,
+              background: `var(--${k.tone}-bg)`,
+              color: `var(--${k.tone})`,
+              border: `1px solid color-mix(in oklab, var(--${k.tone}) 22%, transparent)`,
+              fontSize: small ? 11 : 12.5, fontWeight: 700, lineHeight: 1.5,
+              whiteSpace: 'nowrap', overflow: 'hidden',
+            }}>
+            <IconCalendar size={small ? 10 : 12} stroke={1.9} style={{ flexShrink: 0 }} />
+            {e.time && <span className="mono" style={{ fontWeight: 600, opacity: 0.85 }}>{e.time}</span>}
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.title}</span>
+            {days > 1 && (
+              <span style={{ fontSize: small ? 9.5 : 11, fontWeight: 700, opacity: 0.8, flexShrink: 0 }}>
+                {days}日間
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+};
 
 export const StatusBadge = ({ status }) => {
   const s = STATUS_MAP[status];
@@ -782,6 +823,9 @@ const MemberRow = ({ m, isOpen, onOpenDetail, updateStaff, openAttach, openCal, 
             textStyle={{ fontWeight: 700, fontSize: 14.5 }}
             decorationStyle={completed ? { textDecoration: 'line-through', color: 'var(--ink-3)', fontWeight: 500 } : null}
           />
+          <div style={{ paddingLeft: 8 }} onClick={(e) => e.stopPropagation()}>
+            <TodayEventChips events={m.events} now={now} />
+          </div>
         </div>
         {completed && (
           <span style={{
@@ -836,12 +880,22 @@ const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, addEvent,
   const placeText = placeLabel(member.place);
   const week = ['日','月','火','水','木','金','土'][now.getDay()];
 
+  const todaysEvents = calEventsOn(member.events, calIsoOf(now));
+
   const setStatus = (v) => {
     const patch = { status: v };
     if (v === '在席')       patch.place = { special: 'office' };
     else if (v === '休み')   patch.place = { special: 'off' };
     else if (member.place?.special) patch.place = { pref: '', city: '' };
     updateStaff(member.id, patch);
+  };
+
+  // 予定の用件を「いま何をしている」に写す。すでに書かれている内容を黙って消さない。
+  const applyEventToClient = (e) => {
+    const current = (member.client || '').trim();
+    if (current && current !== e.title
+        && !confirm(`「いま何をしている」を書き換えますか？\n\n現在：${current}\n変更後：${e.title}`)) return;
+    updateStaff(member.id, { client: e.title });
   };
 
   return (
@@ -967,6 +1021,60 @@ const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, addEvent,
             </div>
 
             <div style={{ padding: '16px 18px 18px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+              {/* カレンダーに入れた今日の予定。ボードの「用件」とは別データなので、
+                  ここに見せたうえで、ワンタップで用件へ写せるようにする。 */}
+              {todaysEvents.length > 0 && (
+                <div style={{
+                  padding: '10px 12px', borderRadius: 12,
+                  background: 'var(--surface-2)', border: '1px solid var(--border)',
+                }}>
+                  <div style={{
+                    fontSize: 11, fontWeight: 700, color: 'var(--ink-3)',
+                    letterSpacing: '0.06em', marginBottom: 8,
+                    display: 'inline-flex', alignItems: 'center', gap: 5,
+                  }}>
+                    <IconCalendar size={12} stroke={1.8} /> カレンダーの予定
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {todaysEvents.map(e => {
+                      const k = calKind(e.kind);
+                      const days = calSpanDays(e);
+                      return (
+                        <div key={e.id} style={{
+                          display: 'flex', alignItems: 'center', gap: 8,
+                          padding: '7px 9px', borderRadius: 9,
+                          background: 'var(--surface)', border: '1px solid var(--border)',
+                        }}>
+                          <span style={{
+                            padding: '2px 8px', borderRadius: 999, flexShrink: 0,
+                            background: `var(--${k.tone}-bg)`, color: `var(--${k.tone})`,
+                            fontSize: 10.5, fontWeight: 700, lineHeight: 1.4,
+                          }}>{k.key}</span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 13.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {e.title}
+                            </div>
+                            {(e.time || days > 1) && (
+                              <div className="mono" style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 1 }}>
+                                {days > 1 ? `${calMD(e.date)}〜${calMD(e.endDate)}・${days}日間${e.time ? `・${e.time}` : ''}` : e.time}
+                              </div>
+                            )}
+                          </div>
+                          <button onClick={() => applyEventToClient(e)}
+                            title="この予定を「いま何をしている」に写す"
+                            style={{
+                              flexShrink: 0, padding: '5px 10px', borderRadius: 7,
+                              border: '1px solid var(--border-strong)', background: 'var(--surface)',
+                              color: 'var(--ink-2)', fontSize: 11.5, fontWeight: 700,
+                              cursor: 'pointer', fontFamily: 'inherit',
+                            }}>用件に反映</button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <ShareSection label="いま何をしている" accent={`var(--${s.tone})`}>
                 <InlineText
                   value={member.client}
