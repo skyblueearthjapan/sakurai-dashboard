@@ -552,6 +552,10 @@ const TeamDayModal = ({ iso, items, onClose, onOpenMember }) => (
 // ============================================================
 // 全員統合カレンダー（ダッシュボード下部）
 // ============================================================
+// 1 セルの最低高さ。6 週間ぶんが画面に収まるかを直接決める数字なので、
+// むやみに増やさないこと（単日チップは 3 件まで表示 → 24 + 3×19 ≒ 81px 必要）。
+const TEAM_CELL_MIN_H = 88;
+
 export const TeamCalendar = ({ staff, now, onOpenMember }) => {
   const [off, setOff] = useState(0);
   const [dayOpen, setDayOpen] = useState(null); // iso
@@ -572,12 +576,12 @@ export const TeamCalendar = ({ staff, now, onOpenMember }) => {
 
   return (
     <div style={{
-      marginTop: 22,
+      marginTop: 16,
       background: 'var(--surface)', borderRadius: 'var(--radius)',
       border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)',
     }}>
       <div style={{
-        padding: '16px 20px', borderBottom: '1px solid var(--border)',
+        padding: '10px 20px', borderBottom: '1px solid var(--border)',
         background: 'var(--surface-2)',
         borderTopLeftRadius: 'var(--radius)', borderTopRightRadius: 'var(--radius)',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap',
@@ -637,7 +641,7 @@ export const TeamCalendar = ({ staff, now, onOpenMember }) => {
                       onMouseEnter={(e) => { e.currentTarget.style.background = isToday ? 'color-mix(in oklab, var(--brand) 9%, var(--surface))' : 'var(--surface-2)'; }}
                       onMouseLeave={(e) => { e.currentTarget.style.background = isToday ? 'color-mix(in oklab, var(--brand) 6%, var(--surface))' : inMonth ? 'var(--surface)' : 'var(--bg)'; }}
                       style={{
-                        minHeight: 96 + laneCount * 20, padding: '6px 7px',
+                        minHeight: TEAM_CELL_MIN_H + laneCount * 20, padding: '6px 7px',
                         borderLeft: di > 0 ? '1px solid var(--border)' : 'none',
                         background: isToday ? 'color-mix(in oklab, var(--brand) 6%, var(--surface))'
                           : inMonth ? 'var(--surface)' : 'var(--bg)',

@@ -551,67 +551,8 @@ const AttachModal = ({ member, onClose, addAttach, removeAttach }) => {
   );
 };
 
-const StatCard = ({ tone, icon: IconCmp, label, count, total, className }) => {
-  const pct = total ? Math.round((count / total) * 100) : 0;
-  return (
-    <div className={className} style={{
-      background: 'var(--surface)', borderRadius: 'var(--radius)',
-      border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)',
-      padding: '18px 20px',
-      display: 'flex', flexDirection: 'column', gap: 14,
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{
-          width: 32, height: 32, borderRadius: 10,
-          background: `var(--${tone}-bg)`, color: `var(--${tone})`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}><IconCmp size={18} stroke={1.7} /></div>
-        <span style={{ fontSize: 14, color: 'var(--ink-2)', fontWeight: 500 }}>{label}</span>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-        <span className="serif" style={{ fontSize: 38, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.01em' }}>{count}</span>
-        <span style={{ fontSize: 13, color: 'var(--ink-3)', fontWeight: 500 }}>名</span>
-      </div>
-      <div style={{ height: 4, background: 'var(--bg-2)', borderRadius: 4, overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${pct}%`, background: `var(--${tone})`, borderRadius: 4 }} />
-      </div>
-    </div>
-  );
-};
-
-const DateCard = ({ now, className }) => {
-  const days = ['日','月','火','水','木','金','土'];
-  const week = days[now.getDay()];
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mi = String(now.getMinutes()).padStart(2, '0');
-  const ctx = timeContext(now);
-  const Cmp = ctx.icon;
-  return (
-    <div className={className} style={{
-      background: 'var(--surface)', borderRadius: 'var(--radius)',
-      border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)',
-      padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 8,
-    }}>
-      <div style={{ fontSize: 13, color: 'var(--ink-2)', fontWeight: 500 }}>
-        {now.getFullYear()}年 {now.getMonth()+1}月 {now.getDate()}日（{week}）
-      </div>
-      <div className="serif mono" style={{ fontSize: 40, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.02em' }}>
-        {hh}<span style={{ color: 'var(--ink-3)' }}>:</span>{mi}
-      </div>
-      <div style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6,
-        padding: '4px 10px', borderRadius: 999,
-        background: `color-mix(in oklab, ${ctx.tone} 12%, white)`,
-        color: ctx.tone, alignSelf: 'flex-start',
-        fontSize: 12, fontWeight: 600,
-      }}>
-        <Cmp size={13} stroke={1.8} /> {ctx.label}
-      </div>
-    </div>
-  );
-};
-
-const WeatherCard = ({ pref = HQ.pref, label = HQ.label, compact = false, className }) => {
+// メンバー詳細モーダル内の天気カード（上部の帯とは別物）
+const WeatherCard = ({ pref = HQ.pref, label = HQ.label }) => {
   const w = lookupWeather(pref);
   if (!w) return null;
 
@@ -621,7 +562,7 @@ const WeatherCard = ({ pref = HQ.pref, label = HQ.label, compact = false, classN
       ? { from: 'var(--weather-cloud-from)', to: 'var(--weather-cloud-to)', border: 'var(--weather-cloud-border)' }
       : { from: 'var(--weather-sun-from)',   to: 'var(--weather-sun-to)',   border: 'var(--weather-sun-border)' };
 
-  if (compact) {
+  {
     return (
       <div style={{
         background: `linear-gradient(135deg, ${tone.from} 0%, ${tone.to} 100%)`,
@@ -659,35 +600,117 @@ const WeatherCard = ({ pref = HQ.pref, label = HQ.label, compact = false, classN
       </div>
     );
   }
+};
+
+// ====== 上部の固定ステータス帯 ======
+// 日付・時刻・人数・天気を 1 本の横帯にまとめる。以前は 3 種類のカードで 141px を占め、
+// これがスクロール中もずっと居座るせいで、統合カレンダーが 1 ヶ月分入らなかった。
+const StatStrip = ({ now, counts, staff, lastUpdate, onRefresh }) => {
+  const days = ['日', '月', '火', '水', '木', '金', '土'];
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mi = String(now.getMinutes()).padStart(2, '0');
+  const ctx = timeContext(now);
+  const CtxIcon = ctx.icon;
+  const w = lookupWeather(HQ.pref);
+
+  const STATS = [
+    { key: '外出中', tone: 'gaisyutsu', icon: IconBriefcase },
+    { key: '移動中', tone: 'idou',      icon: IconCar },
+    { key: '在席',   tone: 'zaiseki',   icon: IconLaptop },
+    { key: '休み',   tone: 'yasumi',    icon: IconHome },
+    { key: '直帰',   tone: 'jikitatsu', icon: IconCar },
+  ];
 
   return (
-    <div className={className} style={{
-      background: `linear-gradient(135deg, ${tone.from} 0%, ${tone.to} 100%)`,
+    <div className="sd-stat-strip" style={{
+      height: 56, boxSizing: 'border-box',
+      display: 'flex', alignItems: 'center', gap: 14,
+      padding: '0 16px',
+      background: 'var(--surface)',
+      border: '1px solid var(--border)',
       borderRadius: 'var(--radius)',
-      border: `1px solid ${tone.border}`,
       boxShadow: 'var(--shadow-sm)',
-      padding: '18px 20px',
-      display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'center',
-      transition: 'background 240ms, border-color 240ms',
     }}>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-2)', fontWeight: 500, maxWidth: '100%' }}>
-          <IconPin size={12} stroke={1.7} />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
-          <WeatherIcon kind={w.kind} size={36} />
-          <div className="serif" style={{ fontSize: 32, fontWeight: 700, lineHeight: 1 }}>
-            {w.temp}<span style={{ fontSize: 14, color: 'var(--ink-2)' }}>℃</span>
-          </div>
-        </div>
-        <div style={{ marginTop: 6, fontSize: 12, color: 'var(--ink-2)' }}>{w.condition}</div>
+      {/* 日付・時刻 */}
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexShrink: 0 }}>
+        <span className="serif mono" style={{ fontSize: 21, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.01em' }}>
+          {hh}<span style={{ color: 'var(--ink-3)' }}>:</span>{mi}
+        </span>
+        <span style={{ fontSize: 12.5, color: 'var(--ink-2)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+          {now.getMonth() + 1}/{now.getDate()}（{days[now.getDay()]}）
+        </span>
+        <span style={{
+          display: 'inline-flex', alignItems: 'center', gap: 4,
+          padding: '3px 8px', borderRadius: 999,
+          background: `color-mix(in oklab, ${ctx.tone} 12%, var(--surface))`,
+          color: ctx.tone, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
+        }}>
+          <CtxIcon size={11} stroke={1.9} />{ctx.label}
+        </span>
       </div>
-      <div style={{ fontSize: 11.5, color: 'var(--ink-2)', display: 'grid', gridTemplateColumns: 'auto auto', gap: '4px 14px' }}>
-        <span>最高</span><span className="mono" style={{ textAlign: 'right' }}>{w.hi}℃</span>
-        <span>最低</span><span className="mono" style={{ textAlign: 'right' }}>{w.lo}℃</span>
-        <span>降水確率</span><span className="mono" style={{ textAlign: 'right' }}>{w.rain}%</span>
-        <span>湿度</span><span className="mono" style={{ textAlign: 'right' }}>{w.humidity}%</span>
+
+      <div style={{ width: 1, height: 26, background: 'var(--border)', flexShrink: 0 }} />
+
+      {/* 人数（横並び） */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, overflow: 'hidden' }}>
+        {STATS.map(s => {
+          const n = counts[s.key] || 0;
+          const Icon = s.icon;
+          return (
+            <div key={s.key} title={`${s.key} ${n} 名`} style={{
+              display: 'flex', alignItems: 'center', gap: 6,
+              padding: '5px 11px', borderRadius: 999,
+              background: n ? `var(--${s.tone}-bg)` : 'var(--surface-2)',
+              border: `1px solid ${n ? `color-mix(in oklab, var(--${s.tone}) 22%, transparent)` : 'var(--border)'}`,
+              minWidth: 0,
+            }}>
+              <Icon size={13} stroke={1.9} style={{ color: n ? `var(--${s.tone})` : 'var(--ink-3)', flexShrink: 0 }} />
+              <span style={{ fontSize: 12, fontWeight: 600, color: n ? 'var(--ink)' : 'var(--ink-3)', whiteSpace: 'nowrap' }}>
+                {s.key}
+              </span>
+              <span className="serif" style={{
+                fontSize: 17, fontWeight: 700, lineHeight: 1,
+                color: n ? `var(--${s.tone})` : 'var(--ink-3)',
+              }}>{n}</span>
+            </div>
+          );
+        })}
+        <span style={{ fontSize: 11.5, color: 'var(--ink-3)', marginLeft: 2, whiteSpace: 'nowrap' }}>
+          / 全 <span className="mono">{staff.length}</span> 名
+        </span>
+      </div>
+
+      {/* 天気（本社）：アイコンと気温だけ */}
+      {w && (
+        <div title={`${HQ.label} ${w.condition} 最高${w.hi}℃ 最低${w.lo}℃ 降水${w.rain}%`}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0,
+            padding: '5px 10px', borderRadius: 999,
+            border: `1px solid var(--weather-${w.kind}-border)`,
+            background: `linear-gradient(135deg, var(--weather-${w.kind}-from), var(--weather-${w.kind}-to))`,
+          }}>
+          <WeatherIcon kind={w.kind} size={18} />
+          <span className="serif" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1 }}>
+            {w.temp}<span style={{ fontSize: 10, color: 'var(--ink-2)' }}>℃</span>
+          </span>
+          <span style={{ fontSize: 11, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>{HQ.city}</span>
+        </div>
+      )}
+
+      <div style={{ width: 1, height: 26, background: 'var(--border)', flexShrink: 0 }} />
+
+      {/* 最終更新・更新ボタン */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#3aa86b', boxShadow: '0 0 0 3px rgba(58,168,107,0.18)' }} />
+          <span className="mono" style={{ color: 'var(--ink)' }}>{lastUpdate}</span>
+        </span>
+        <button onClick={onRefresh} title="最新の情報を取得する" style={{
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 30, height: 30, borderRadius: 8,
+          border: '1px solid var(--border-strong)', background: 'var(--surface)',
+          color: 'var(--ink)', cursor: 'pointer',
+        }}><IconRefresh size={14} stroke={1.8} /></button>
       </div>
     </div>
   );
@@ -983,7 +1006,7 @@ const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, addEvent,
                              fontSize={14} />
               </div>
 
-              <WeatherCard pref={wPref} label={wLabel} compact />
+              <WeatherCard pref={wPref} label={wLabel} />
 
               <button onClick={() => { onClose(); openAttach(member.id); }}
                 style={{
@@ -1082,71 +1105,50 @@ export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSe
   const openCal = (id, dateIso) => { setCalInit(dateIso || null); setCalOpen(id); };
 
   return (
-    <div className="sd-page" style={{ padding: '0 36px 60px', maxWidth: 1480, margin: '0 auto' }}>
+    <div className="sd-page" style={{ padding: '0 36px 20px', maxWidth: 1480, margin: '0 auto' }}>
+      {/* 固定するのはこの帯だけ。タイトル行と表ヘッダーは「表を見ているとき」にしか
+          要らないので、スクロールしたら退場させる。そうしないとカレンダーを見ている間も
+          居座り続けて、1 ヶ月分の高さが取れない。 */}
       <div className="sd-sticky-top" style={{
         position: 'sticky',
         top: 'var(--sd-header-height, 68px)',
         zIndex: 20,
         background: 'var(--bg)',
-        paddingTop: 28,
+        padding: '12px 0',
       }}>
-        <div className="sd-title-row" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 18 }}>
-          <div>
-            <div className="serif sd-title-text" style={{ fontSize: 22, fontWeight: 700, letterSpacing: '0.02em' }}>本日の所在ボード</div>
-            <div className="sd-title-sub" style={{ fontSize: 13, color: 'var(--ink-2)', marginTop: 4 }}>
-              誰がどこにいて、いつ戻るのかを社内で共有するボードです
-            </div>
-          </div>
-          <div className="sd-title-actions" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <span className="sd-refresh-info" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--ink-2)' }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#3aa86b', boxShadow: '0 0 0 3px rgba(58,168,107,0.18)' }} />
-              最終更新 <span className="mono" style={{ color: 'var(--ink)' }}>{lastUpdate}</span>
-            </span>
-            <button onClick={onRefresh} className="sd-refresh-btn" style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              padding: '8px 14px', borderRadius: 8,
-              border: '1px solid var(--border-strong)', background: 'var(--surface)',
-              color: 'var(--ink)', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-            }}><IconRefresh size={14} stroke={1.8} /> <span className="sd-refresh-btn-text">更新する</span></button>
-          </div>
-        </div>
+        <StatStrip now={now} counts={counts} staff={staff}
+                   lastUpdate={lastUpdate} onRefresh={onRefresh} />
+      </div>
 
-        <div className="sd-stats-grid" style={{ display: 'grid',
-          gridTemplateColumns: '200px 1fr 1fr 1fr 1fr 1fr 260px',
-          gap: 14, marginBottom: 22 }}>
-          <DateCard now={now} className="sd-date-card" />
-          <div className="sd-stat-cards-wrap" style={{ display: 'contents' }}>
-            <StatCard className="sd-stat-card" tone="gaisyutsu" icon={IconBriefcase} label="外出中" count={counts['外出中']} total={total} />
-            <StatCard className="sd-stat-card" tone="idou"      icon={IconCar}       label="移動中" count={counts['移動中']} total={total} />
-            <StatCard className="sd-stat-card" tone="zaiseki"   icon={IconLaptop}    label="在席"   count={counts['在席']}   total={total} />
-            <StatCard className="sd-stat-card" tone="yasumi"    icon={IconHome}      label="休み"   count={counts['休み']}   total={total} />
-            <StatCard className="sd-stat-card" tone="jikitatsu" icon={IconCar}       label="直帰"   count={counts['直帰']}   total={total} />
+      <div className="sd-title-row" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', margin: '6px 0 12px' }}>
+        <div>
+          <div className="serif sd-title-text" style={{ fontSize: 19, fontWeight: 700, letterSpacing: '0.02em' }}>本日の所在ボード</div>
+          <div className="sd-title-sub" style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>
+            誰がどこにいて、いつ戻るのかを社内で共有するボードです
           </div>
-          <WeatherCard className="sd-weather-card" />
         </div>
+      </div>
 
-        <div className="sd-table-header" style={{
-          display: 'grid',
-          gridTemplateColumns: '180px 100px 200px 2.2fr 200px 1.2fr 100px',
-          gap: 14, padding: '14px 20px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-          borderBottom: '1px solid var(--border)',
-          fontSize: 12, fontWeight: 600, color: 'var(--ink-2)',
-          letterSpacing: '0.02em',
-          borderTopLeftRadius: 'var(--radius)', borderTopRightRadius: 'var(--radius)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <IconUser size={14} stroke={1.7} />
-            メンバー一覧 <span className="mono" style={{ color: 'var(--ink-3)', fontWeight: 500 }}>{staff.length} 名</span>
-          </div>
-          <div>状態</div>
-          <div>場所</div>
-          <div>お客様・案件・用件</div>
-          <div>戻り予定</div>
-          <div>メモ</div>
-          <div style={{ textAlign: 'right' }}>予定・添付</div>
+      <div className="sd-table-header" style={{
+        display: 'grid',
+        gridTemplateColumns: '180px 100px 200px 2.2fr 200px 1.2fr 100px',
+        gap: 14, padding: '12px 20px',
+        background: 'var(--surface-2)',
+        border: '1px solid var(--border)',
+        fontSize: 12, fontWeight: 600, color: 'var(--ink-2)',
+        letterSpacing: '0.02em',
+        borderTopLeftRadius: 'var(--radius)', borderTopRightRadius: 'var(--radius)',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <IconUser size={14} stroke={1.7} />
+          メンバー一覧 <span className="mono" style={{ color: 'var(--ink-3)', fontWeight: 500 }}>{staff.length} 名</span>
         </div>
+        <div>状態</div>
+        <div>場所</div>
+        <div>お客様・案件・用件</div>
+        <div>戻り予定</div>
+        <div>メモ</div>
+        <div style={{ textAlign: 'right' }}>予定・添付</div>
       </div>
 
       <div style={{
@@ -1176,11 +1178,13 @@ export const Dashboard = ({ staff, now, lastUpdate, onRefresh, selectedId, setSe
         )}
       </div>
 
-      <TeamCalendar staff={staff} now={now} onOpenMember={openCal} />
-
-      <div style={{ marginTop: 18, textAlign: 'center', fontSize: 12, color: 'var(--ink-3)' }}>
+      {/* 補足文はカレンダーの「上」に置く。下に置くと、カレンダーの下に常に
+          40px 余分が居座り、最下部までスクロールしても月末の週が見切れる。 */}
+      <div style={{ marginTop: 10, textAlign: 'center', fontSize: 11.5, color: 'var(--ink-3)' }}>
         メンバー行をクリックすると詳細カードが開きます。行末のカレンダーボタンから各自の予定（1〜2ヶ月先も可）を入力できます。
       </div>
+
+      <TeamCalendar staff={staff} now={now} onOpenMember={openCal} />
 
       <AttachModal member={attachMember}
                    onClose={() => setAttachOpen(null)}
