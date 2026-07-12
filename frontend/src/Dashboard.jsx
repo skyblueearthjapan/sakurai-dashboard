@@ -859,12 +859,15 @@ const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, addEvent,
         animation: 'sd-modal-in 240ms cubic-bezier(0.2, 0.9, 0.3, 1.05)',
         transformOrigin: 'center',
       }}>
+        {/* ヘッダーは 1 行に収める。氏名の下に状態・場所を別行で置くと、それだけで
+            190px 近くを食い、下のカレンダーが押し出される。 */}
         <div style={{
           position: 'relative',
-          padding: '32px 36px 28px',
-          background: `linear-gradient(165deg, var(--${s.tone}-bg) 0%, color-mix(in oklab, var(--${s.tone}-bg) 50%, var(--surface)) 65%, var(--surface) 100%)`,
+          padding: '12px 60px 12px 28px',
+          background: `linear-gradient(120deg, var(--${s.tone}-bg) 0%, color-mix(in oklab, var(--${s.tone}-bg) 45%, var(--surface)) 55%, var(--surface) 100%)`,
           borderTopLeftRadius: 18, borderTopRightRadius: 18,
           borderBottom: '1px solid var(--border)',
+          display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap',
         }}>
           <div style={{
             position: 'absolute', left: 0, top: 0, bottom: 0, width: 6,
@@ -873,66 +876,65 @@ const MemberDetailModal = ({ member, onClose, openAttach, updateStaff, addEvent,
           }} />
 
           <button onClick={onClose} style={{
-            position: 'absolute', top: 18, right: 18,
-            width: 36, height: 36, borderRadius: 10, border: '1px solid var(--border)',
+            position: 'absolute', top: '50%', right: 16, transform: 'translateY(-50%)',
+            width: 32, height: 32, borderRadius: 9, border: '1px solid var(--border)',
             background: 'var(--surface)', color: 'var(--ink-2)', cursor: 'pointer',
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             boxShadow: 'var(--shadow-sm)',
-          }}><IconX size={16} stroke={1.8} /></button>
+          }}><IconX size={15} stroke={1.8} /></button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
-            <div style={{
-              width: 76, height: 76, borderRadius: '50%',
-              background: 'var(--surface)',
-              color: `var(--${s.tone})`,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 30, fontWeight: 700,
-              border: `3px solid var(--${s.tone})`,
-              flexShrink: 0,
-              boxShadow: 'var(--shadow-sm)',
-            }}>{member.name.charAt(0)}</div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 600, letterSpacing: '0.08em', marginBottom: 4 }}>
-                {member.role}・<span className="mono">{member.id}</span>
-              </div>
-              <div className="serif" style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.1, letterSpacing: '0.02em' }}>
-                {member.name}
-                <span style={{ fontSize: 18, fontWeight: 500, color: 'var(--ink-2)', marginLeft: 6 }}>さん</span>
-              </div>
-            </div>
+          <div style={{
+            width: 44, height: 44, borderRadius: '50%',
+            background: 'var(--surface)',
+            color: `var(--${s.tone})`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 19, fontWeight: 700,
+            border: `2px solid var(--${s.tone})`,
+            flexShrink: 0,
+            boxShadow: 'var(--shadow-sm)',
+          }}>{member.name.charAt(0)}</div>
+
+          <div style={{ minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <span className="serif" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.2, letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>
+              {member.name}
+              <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink-2)', marginLeft: 4 }}>さん</span>
+            </span>
+            <span style={{ fontSize: 11.5, color: 'var(--ink-3)', fontWeight: 600, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
+              {member.role}・<span className="mono">{member.id}</span>
+            </span>
           </div>
 
-          <div style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative' }}>
-              <InlineStatusSelect value={member.status} onChange={setStatus} />
-            </div>
-            <span style={{ fontSize: 18, color: 'var(--ink-2)' }}>·</span>
-            <div style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8,
-              padding: '6px 14px 6px 12px', borderRadius: 999,
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              fontSize: 16, fontWeight: 600,
-              color: placeText === '—' ? 'var(--ink-3)' : 'var(--ink)',
-              boxShadow: 'var(--shadow-sm)',
+          <div style={{ width: 1, height: 22, background: 'var(--border)', flexShrink: 0 }} />
+
+          <InlineStatusSelect value={member.status} onChange={setStatus} />
+
+          <div style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6,
+            padding: '5px 12px 5px 10px', borderRadius: 999,
+            background: 'var(--surface)',
+            border: '1px solid var(--border)',
+            fontSize: 13.5, fontWeight: 600,
+            color: placeText === '—' ? 'var(--ink-3)' : 'var(--ink)',
+            boxShadow: 'var(--shadow-sm)', whiteSpace: 'nowrap',
+          }}>
+            <IconPin size={13} stroke={1.8} style={{ color: 'var(--ink-3)' }} />
+            {placeText === '—' ? '未設定' : placeText}
+          </div>
+
+          {completed && (
+            <span style={{
+              display: 'inline-flex', alignItems: 'center', gap: 4,
+              padding: '5px 12px', borderRadius: 999,
+              background: 'oklch(0.93 0.06 150)',
+              color: 'oklch(0.38 0.14 150)',
+              fontSize: 12, fontWeight: 700,
+              border: '1px solid color-mix(in oklab, oklch(0.55 0.15 150) 30%, transparent)',
+              whiteSpace: 'nowrap',
             }}>
-              <IconPin size={15} stroke={1.8} style={{ color: 'var(--ink-3)' }} />
-              {placeText === '—' ? '未設定' : placeText}
-            </div>
-            {completed && (
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: 5,
-                padding: '6px 14px', borderRadius: 999,
-                background: 'oklch(0.93 0.06 150)',
-                color: 'oklch(0.38 0.14 150)',
-                fontSize: 13, fontWeight: 700,
-                border: '1px solid color-mix(in oklab, oklch(0.55 0.15 150) 30%, transparent)',
-              }}>
-                <IconCheck size={13} stroke={2.5} />
-                <span className="mono">{member.completedAt}</span>完了
-              </span>
-            )}
-          </div>
+              <IconCheck size={12} stroke={2.5} />
+              <span className="mono">{member.completedAt}</span>完了
+            </span>
+          )}
         </div>
 
         {/* 左：本日の所在情報 / 右：予定カレンダー */}
