@@ -7,6 +7,10 @@ services:
       - ./data:/data
     environment:
       SD_DB_PATH: /data/db.sqlite
+      # 既定値は置かない。埋め込むと、.env を忘れたまま公開したときに
+      # 誰でも知っている鍵で開いてしまう。未設定なら起動時に落とす。
+      # 開発用の値は .env.example を参照（コピーして .env に置く）。
+      APP_ACCESS_KEYS: ${APP_ACCESS_KEYS:?APP_ACCESS_KEYS is required}
     expose:
       - "8000"
     healthcheck:

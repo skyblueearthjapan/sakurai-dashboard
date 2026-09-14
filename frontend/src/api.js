@@ -1,5 +1,15 @@
 const BASE = '/api';
 
+const KEY_STORAGE = 'sd_access_key';
+
+export function getStoredKey() {
+  try { return localStorage.getItem(KEY_STORAGE) || null; } catch { return null; }
+}
+
+function storeKey(key) {
+  try { localStorage.setItem(KEY_STORAGE, key); } catch { /* プライベートモード等。Cookie だけで動く */ }
+}
+
 async function jsonOrThrow(res) {
   if (!res.ok) {
     const t = await res.text().catch(() => '');
@@ -9,54 +19,68 @@ async function jsonOrThrow(res) {
   return res.json();
 }
 
+/**
+ * API 共通のリクエスト。
+ *
+ * 本命の認証は HttpOnly Cookie（`sd_key`）で、これは SSE も含め自動で付く。
+ * X-App-Key はその保険。Cookie が落ちた・ブロックされた端末でも、
+ * localStorage のキーで通常の API だけは動き続ける。
+ */
+function req(path, opts = {}) {
+  const headers = { ...(opts.headers || {}) };
+  const key = getStoredKey();
+  if (key) headers['X-App-Key'] = key;
+  return fetch(`${BASE}${path}`, { ...opts, headers, credentials: 'same-origin' }).then(jsonOrThrow);
+}
+
+const jsonBody = (method, body) => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+/** 配布リンクのキーを長期 Cookie に引き換える。成功したら localStorage にも残す。 */
+export async function submitAccessKey(key) {
+  const res = await fetch(`${BASE}/key`, {
+    ...jsonBody('POST', { key }),
+    credentials: 'same-origin',
+  }).then(jsonOrThrow);
+  storeKey(key);
+  return res;
+}
+
+/** 現在のセッションが有効か確かめる。無効なら throw。 */
+export function fetchMe() {
+  return req('/me');
+}
+
 export const api = {
-  listStaff: () => fetch(`${BASE}/staff`).then(jsonOrThrow),
+  listStaff: () => req('/staff'),
 
-  createStaff: (payload) => fetch(`${BASE}/staff`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }).then(jsonOrThrow),
+  createStaff: (payload) => req('/staff', jsonBody('POST', payload)),
 
-  patchStaff: (id, patch) => fetch(`${BASE}/staff/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
-  }).then(jsonOrThrow),
+  patchStaff: (id, patch) => req(`/staff/${id}`, jsonBody('PATCH', patch)),
 
-  deleteStaff: (id) => fetch(`${BASE}/staff/${id}`, { method: 'DELETE' }).then(jsonOrThrow),
+  deleteStaff: (id) => req(`/staff/${id}`, { method: 'DELETE' }),
 
-  addAttachment: (id, payload) => fetch(`${BASE}/staff/${id}/attachments`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }).then(jsonOrThrow),
+  addAttachment: (id, payload) => req(`/staff/${id}/attachments`, jsonBody('POST', payload)),
 
   removeAttachment: (staffId, attachId) =>
-    fetch(`${BASE}/staff/${staffId}/attachments/${attachId}`, { method: 'DELETE' }).then(jsonOrThrow),
+    req(`/staff/${staffId}/attachments/${attachId}`, { method: 'DELETE' }),
 
-  addEvent: (staffId, payload) => fetch(`${BASE}/staff/${staffId}/events`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }).then(jsonOrThrow),
+  addEvent: (staffId, payload) => req(`/staff/${staffId}/events`, jsonBody('POST', payload)),
 
   removeEvent: (staffId, eventId) =>
-    fetch(`${BASE}/staff/${staffId}/events/${eventId}`, { method: 'DELETE' }).then(jsonOrThrow),
+    req(`/staff/${staffId}/events/${eventId}`, { method: 'DELETE' }),
 
-  reset: () => fetch(`${BASE}/reset`, { method: 'POST' }).then(jsonOrThrow),
+  reset: () => req('/reset', { method: 'POST' }),
 
-  listAccessEmails: () => fetch(`${BASE}/access-emails`).then(jsonOrThrow),
+  listAccessEmails: () => req('/access-emails'),
 
-  addAccessEmail: (email) => fetch(`${BASE}/access-emails`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
-  }).then(jsonOrThrow),
+  addAccessEmail: (email) => req('/access-emails', jsonBody('POST', { email })),
 
-  removeAccessEmail: (email) => fetch(`${BASE}/access-emails/${encodeURIComponent(email)}`, {
-    method: 'DELETE',
-  }).then(jsonOrThrow),
+  removeAccessEmail: (email) =>
+    req(`/access-emails/${encodeURIComponent(email)}`, { method: 'DELETE' }),
 };
 
 const RECONNECT_DELAY_MS = 3000;

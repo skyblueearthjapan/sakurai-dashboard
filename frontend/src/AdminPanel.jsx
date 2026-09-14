@@ -62,7 +62,9 @@ const Select = ({ value, onChange, options, style }) => (
 
 const AccessEmailSection = ({ isMobile }) => {
   const [emails, setEmails] = useState([]);
-  const [enabled, setEnabled] = useState(true);
+  // 既定は false。Cloudflare Access は共有リンク方式に置き換えたので、通常は無効のまま。
+  // true から始めると、無効な環境でも一瞬だけこの欄が見えてしまう。
+  const [enabled, setEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [newEmail, setNewEmail] = useState('');
@@ -112,6 +114,10 @@ const AccessEmailSection = ({ isMobile }) => {
     }
   };
 
+  // CF_* が未設定 ＝ Cloudflare Access を使っていない。アクセスはアクセスキー
+  // （配布リンク）で管理しているので、この欄は出すだけ紛らわしい。丸ごと隠す。
+  if (!enabled) return null;
+
   return (
     <div style={{ marginTop: 28 }}>
       <div className="serif" style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>アクセス許可メール</div>
@@ -119,18 +125,6 @@ const AccessEmailSection = ({ isMobile }) => {
         ダッシュボードにログインできるメールアドレスを管理します。<br/>
         ログイン時、Cloudflare から6桁の確認コードがこのメールアドレスに送信されます。
       </div>
-
-      {!enabled && (
-        <div style={{
-          padding: '10px 14px', borderRadius: 10,
-          background: 'oklch(0.96 0.05 60)',
-          border: '1px solid oklch(0.85 0.08 60)',
-          color: 'oklch(0.40 0.10 50)',
-          fontSize: 13, marginBottom: 16,
-        }}>
-          ⚠ Cloudflare API トークンが設定されていません。VPS の .env を確認してください。
-        </div>
-      )}
 
       <div style={{ ...adminStyles.card, padding: isMobile ? 14 : 20 }}>
         <div style={{ display: 'flex', gap: 8, marginBottom: 16,

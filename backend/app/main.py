@@ -1,20 +1,31 @@
 import asyncio
+import logging
+import os
 import secrets
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from sse_starlette.sse import EventSourceResponse
 
 from .db import Base, engine, get_db
 from .models import Staff, Attachment, Event
-from .schemas import StaffCreate, StaffOut, StaffPatch, AttachmentIn, AttachmentOut, EventIn, EventOut
+from .schemas import StaffCreate, StaffOut, StaffPatch, AttachmentIn, AttachmentOut, EventIn, EventOut, KeyIn
 from .events import bus
 from .seed import INITIAL_STAFF
 from . import cloudflare
+from . import access_key
+
+# uvicorn は自分のロガーにしかハンドラを付けない。これが無いと、下のアクセスキー起動ログが
+# どこにも出ず、「設定できているのか」を docker compose logs から確認できなくなる。
+# uvicorn 側のロガーは propagate=False なので、アクセスログが二重に出ることはない。
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
+
+logger = logging.getLogger("sakurai.main")
 
 
 def staff_to_out(s: Staff) -> dict[str, Any]:
@@ -83,14 +94,59 @@ async def lifespan(app: FastAPI):
     from .db import SessionLocal
     with SessionLocal() as db:
         seed_if_empty(db)
+    if access_key.is_configured():
+        # ラベルだけ。キーを出すとログが配布リンクそのものになる。
+        logger.info("アクセスキー設定済み: %s", "、".join(access_key.labels()))
+    else:
+        logger.warning(
+            "APP_ACCESS_KEYS が未設定です。/api/health 以外の API はすべて 503 を返します。"
+        )
     yield
 
 
 app = FastAPI(title="Sakurai Denso Presence Dashboard API", lifespan=lifespan)
 
+# 認証不要で通す API。
+#   /api/health … コンテナのヘルスチェック（Docker / compose が叩く。キーを持てない）
+#   /api/key    … キーの引き換え口。ここを閉じると誰もキーを提示できなくなる
+_OPEN_PATHS = {"/api/health", "/api/key"}
+
+
+# 先に登録＝内側。CORS を外側にしておかないと、下で返す 401 / 503 に CORS ヘッダが付かない。
+@app.middleware("http")
+async def require_access_key(request: Request, call_next):
+    """`/api/*` を共有キーで保護する。
+
+    ルートごとの Depends ではなくミドルウェアにしているのは、ルートを 1 本足したときに
+    保護を付け忘れる事故を構造的に潰すため。新しい API は既定で閉じている。
+    """
+    path = request.url.path
+    if not path.startswith("/api/"):
+        return await call_next(request)
+    if path == "/api/health":
+        return await call_next(request)
+    if not access_key.is_configured():
+        # 「キー未設定なら全開放」にすると、設定ミスが静かに全世界公開になる。閉じる方に倒す。
+        return JSONResponse({"detail": "アクセスキーが未設定です"}, status_code=503)
+    if path in _OPEN_PATHS:
+        return await call_next(request)
+    if access_key.resolve(request) is None:
+        return JSONResponse({"detail": "アクセスキーが無効です"}, status_code=401)
+    return await call_next(request)
+
+
+# 配信元は自分自身（同一オリジン）だけ。"*" にしていると、任意のサイトの JS から
+# API を叩いて中身を読めてしまう（Cookie は付かないが、X-App-Key を持つ攻撃者には効く）。
+_ALLOWED_ORIGINS = [
+    os.environ.get("APP_BASE_URL", "https://dashboard.sakuraidenso.net").rstrip("/"),
+    "http://localhost:8088",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -100,6 +156,37 @@ app.add_middleware(
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
+@app.post("/api/key")
+async def submit_key(payload: KeyIn, request: Request, response: Response):
+    """配布リンク `#k=<key>` を長期 Cookie に引き換える。
+
+    Cookie にするのは SSE（`/api/events`）のため。EventSource は独自ヘッダを送れないので、
+    localStorage + X-App-Key だけではリアルタイム更新が繋がらない。
+    """
+    found = access_key.resolve(request, body_key=payload.key)
+    if found is None:
+        raise HTTPException(401, "アクセスキーが無効です")
+    key, label = found
+    response.set_cookie(
+        key=access_key.COOKIE_NAME,
+        value=key,
+        path="/",
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=access_key.COOKIE_MAX_AGE,
+    )
+    return {"ok": True, "label": label}
+
+
+@app.get("/api/me")
+async def me(request: Request):
+    found = access_key.resolve(request)
+    if found is None:
+        raise HTTPException(401, "アクセスキーが無効です")
+    return {"label": found[1]}
 
 
 @app.get("/api/staff", response_model=list[StaffOut])

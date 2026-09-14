@@ -159,3 +159,10 @@ class StaffPatch(BaseModel):
     back: dict[str, Any] | None = None
     memo: str | None = None
     completedAt: str | None = None
+
+
+class KeyIn(BaseModel):
+    """`POST /api/key` の本文。キーはクエリ `?k=` でも受け付けるため必須にしない。"""
+    key: str | None = None
+
+    model_config = {"extra": "forbid"}

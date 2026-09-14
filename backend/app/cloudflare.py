@@ -1,3 +1,11 @@
+"""Cloudflare Access（メール OTP）の許可グループ管理。
+
+共有リンク方式（access_key.py）への移行に伴い、この経路は使っていない。
+ただし Access を戻す判断がありうるので消さずに残してある。CF_* が未設定なら
+_enabled() が False になり、`/api/access-emails` は空を返し、管理画面側も
+このセクションを丸ごと描画しない。
+"""
+
 import os
 import httpx
 from fastapi import HTTPException

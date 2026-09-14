@@ -10,9 +10,12 @@ services:
       - ./data:/data
     environment:
       SD_DB_PATH: /data/db.sqlite
-      CF_API_TOKEN: ${CF_API_TOKEN:?CF_API_TOKEN is required}
-      CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:?CF_ACCOUNT_ID is required}
-      CF_ACCESS_GROUP_ID: ${CF_ACCESS_GROUP_ID:?CF_ACCESS_GROUP_ID is required}
+      APP_ACCESS_KEYS: ${APP_ACCESS_KEYS:?APP_ACCESS_KEYS is required}
+      # Cloudflare Access（メール OTP）は共有リンク方式に置き換えたため任意。
+      # 空なら管理画面の「アクセス許可メール」欄は表示されない。
+      CF_API_TOKEN: ${CF_API_TOKEN:-}
+      CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:-}
+      CF_ACCESS_GROUP_ID: ${CF_ACCESS_GROUP_ID:-}
     expose:
       - "8000"
     networks:
